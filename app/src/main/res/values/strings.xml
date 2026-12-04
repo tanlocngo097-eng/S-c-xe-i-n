@@ -1,0 +1,96 @@
+<resources>
+    <string name="app_name">Sạc Xe Điện</string>
+    <string name="nav_estimate">Sạc xe</string>
+    <string name="nav_catalog">Chọn xe</string>
+    <string name="nav_timer">Đồng hồ</string>
+
+    <string name="header_subtitle">Tính thời gian sạc &amp; hẹn giờ báo rút sạc thông minh</string>
+    <string name="selected_scooter_label">Xe đang chọn</string>
+    <string name="change_scooter_action">Đổi xe</string>
+    <string name="charger_power_label">Công suất bộ sạc</string>
+    <string name="default_charger_badge">Sạc theo xe</string>
+    <string name="custom_charger_badge">Tùy chỉnh</string>
+
+    <string name="battery_level_section_title">Mức pin trước khi sạc</string>
+    <string name="current_battery_label">Pin hiện tại</string>
+    <string name="target_battery_label">Dừng sạc ở</string>
+    <string name="preset_80_recommended">80% · Bền pin</string>
+    <string name="preset_90_balanced">90% · Cân bằng</string>
+    <string name="preset_100_full">100% · Đầy pin</string>
+
+    <string name="estimate_card_title">Thời gian sạc ước tính</string>
+    <string name="estimated_finish_at">Hoàn tất lúc %1$s</string>
+    <string name="energy_needed_label">Điện năng nạp</string>
+    <string name="estimated_cost_label">Tiền điện (~2.500đ/kWh)</string>
+    <string name="taper_notice_title">Lưu ý cân bằng pin từ 80%–100%</string>
+    <string name="taper_notice_body">Công thức tính trực tiếp theo dung lượng nạp và công suất sạc; thực tế một số bộ BMS có thể giảm nhẹ dòng ở giai đoạn cuối để cân bằng cell.</string>
+
+    <string name="start_charging_timer">Bắt đầu sạc &amp; Đếm ngược</string>
+    <string name="resume_active_timer">Xem đồng hồ đang chạy</string>
+    <string name="invalid_range_warning">Mức pin dừng phải lớn hơn mức pin hiện tại.</string>
+
+    <string name="catalog_title">Xe điện tại Việt Nam</string>
+    <string name="catalog_search_hint">Tìm hãng, tên xe, 48V/60V, xe đạp điện...</string>
+    <string name="catalog_add_custom">Thêm xe tùy chỉnh</string>
+    <string name="catalog_empty_title">Không tìm thấy mẫu xe phù hợp</string>
+    <string name="catalog_empty_subtitle">Thử từ khóa khác hoặc thêm thông số xe tùy chỉnh của bạn.</string>
+    <string name="brand_all">Tất cả</string>
+
+    <string name="custom_dialog_title">Thêm xe hoặc bộ sạc tùy chỉnh</string>
+    <string name="custom_name_label">Tên xe / Ghi chú</string>
+    <string name="custom_capacity_label">Dung lượng pin (Wh)</string>
+    <string name="custom_charger_label">Công suất bộ sạc (W)</string>
+    <string name="custom_chemistry_label">Loại pin / Ắc quy</string>
+    <string name="save_action">Lưu cấu hình</string>
+    <string name="cancel_action">Hủy</string>
+    <string name="delete_action">Xóa</string>
+
+    <string name="timer_title">Đồng hồ đếm ngược sạc</string>
+    <string name="timer_remaining_label">Thời gian sạc còn lại</string>
+    <string name="timer_status_charging">Đang sạc · Nhắc rút sạc khi xong</string>
+    <string name="timer_status_paused">Đã tạm dừng đếm ngược</string>
+    <string name="timer_status_idle">Chưa có phiên sạc nào đang chạy</string>
+    <string name="timer_idle_hint">Chọn xe và mức pin ở mục Ước tính để bắt đầu hẹn giờ rút sạc.</string>
+    <string name="timer_go_estimate">Đi đến Ước tính</string>
+    <string name="timer_pause">Tạm dừng</string>
+    <string name="timer_resume">Tiếp tục</string>
+    <string name="timer_add_5m">+5 phút</string>
+    <string name="timer_cancel">Hủy hẹn giờ</string>
+    <string name="timer_test_ring">Thử chuông báo</string>
+    <string name="timer_fast_forward_demo">Mô phỏng hết giờ</string>
+
+    <string name="alarm_overlay_title">Đã đạt %1$d%% pin!</string>
+    <string name="alarm_overlay_subtitle">Đã đến thời điểm rút sạc hợp lý cho %1$s để bảo vệ pin và an toàn điện.</string>
+    <string name="alarm_stop_button">Tắt chuông &amp; Rút sạc</string>
+
+    <string name="notif_channel_name">Báo rút sạc xe điện</string>
+    <string name="notif_channel_desc">Thông báo và chuông báo khi xe máy điện sạc đạt mức pin mong muốn</string>
+    <string name="notif_alarm_title">Đã sạc xong %1$s (%2$d%%)</string>
+    <string name="notif_alarm_body">Đã đến giờ rút sạc hợp lý. Nhấn để tắt chuông báo.</string>
+    <string name="notif_action_stop">Tắt chuông</string>
+
+    <string name="battery_tip_lfp">Pin LFP chịu sạc đầy 100% tốt hơn, nhưng rút ở 80–90% hằng ngày vẫn tối ưu nhiệt độ bộ sạc.</string>
+    <string name="battery_tip_lithium">Pin Lithium-ion bền nhất khi duy trì trong khoảng 20% – 85%, hạn chế cắm sạc qua đêm.</string>
+    <string name="battery_tip_lead_acid">Ắc quy chì/Graphene nên sạc đầy 100% định kỳ nhưng cần rút sạc ngay sau khi đèn báo xanh để tránh phồng bình.</string>
+
+    <string name="nav_settings">Cài đặt</string>
+    <string name="greeting_user">Xin chào, %1$s!</string>
+    <string name="battery_health_badge">Sức khỏe pin: %1$d%% (%2$s năm)</string>
+    <string name="battery_degradation_note">Ước tính chai ~%1$d%% · Dung lượng thực còn %2$d Wh</string>
+
+    <string name="onboarding_welcome_title">Thiết lập xe của bạn</string>
+    <string name="onboarding_welcome_subtitle">Cá nhân hóa thời gian sạc chính xác theo độ tuổi pin và dòng xe bạn đang đi.</string>
+    <string name="onboarding_name_label">Tên của bạn</string>
+    <string name="onboarding_name_hint">VD: Minh, Lan, Tùng...</string>
+    <string name="onboarding_scooter_label">Xe máy điện bạn đang sử dụng</string>
+    <string name="onboarding_years_label">Pin / Ắc quy đã đi được mấy năm?</string>
+    <string name="onboarding_finish_button">Hoàn tất &amp; Bắt đầu</string>
+
+    <string name="settings_title">Cài đặt &amp; Hồ sơ xe</string>
+    <string name="settings_profile_section">Thông tin người dùng &amp; Pin</string>
+    <string name="settings_ringtone_section">Nhạc chuông báo rút sạc</string>
+    <string name="settings_ringtone_hint">Chọn 1 trong 5 giai điệu báo khi pin đạt mức mong muốn</string>
+    <string name="ringtone_preview">Nghe thử</string>
+    <string name="ringtone_stop_preview">Dừng</string>
+    <string name="ringtone_selected">Đang chọn</string>
+</resources>

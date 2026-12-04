@@ -1,0 +1,572 @@
+package com.example.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.alarm.AlarmPlayer
+import com.example.alarm.ChargingAlarmScheduler
+import com.example.data.AlarmRingtone
+import com.example.data.AppThemeMode
+import com.example.data.BatteryChemistry
+import com.example.data.BatteryHealthInfo
+import com.example.data.BatteryPackOption
+import com.example.data.ChargingEstimate
+import com.example.data.ChargingEstimator
+import com.example.data.ChargingHabit
+import com.example.data.ElectricScooter
+import com.example.data.EvBrand
+import com.example.data.PersistedAppState
+import com.example.data.PreferencesRepository
+import com.example.data.TimerPhase
+import com.example.data.UsageIntensity
+import com.example.data.VietnamScooterCatalog
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class ChargingUiState(
+    val isLoaded: Boolean = false,
+    val onboardingCompleted: Boolean = true,
+    val userName: String = "",
+    val batteryAgeYears: Float = 0f,
+    val usageIntensity: UsageIntensity = UsageIntensity.MODERATE,
+    val chargingHabit: ChargingHabit = ChargingHabit.FULL_100,
+    val themeMode: AppThemeMode = AppThemeMode.LIGHT,
+    val batteryHealth: BatteryHealthInfo = ChargingEstimator.estimateBatteryHealth(
+        nominalCapacityWh = VietnamScooterCatalog.defaultScooter.batteryCapacityWh,
+        chemistry = VietnamScooterCatalog.defaultScooter.chemistry,
+        yearsUsed = 0f
+    ),
+    val selectedRingtone: AlarmRingtone = AlarmRingtone.DIGITAL_BEEP,
+    val previewingRingtoneId: String? = null,
+    val allScooters: List<ElectricScooter> = VietnamScooterCatalog.builtInScooters,
+    val selectedScooter: ElectricScooter = VietnamScooterCatalog.defaultScooter,
+    val selectedBatteryPackId: String = "main",
+    val activePackOption: BatteryPackOption? = null,
+    val activeNominalCapacityWh: Int = VietnamScooterCatalog.defaultScooter.batteryCapacityWh,
+    val activeChargerWatts: Int = VietnamScooterCatalog.defaultScooter.defaultChargerWatts,
+    val isCustomChargerOverride: Boolean = false,
+    val startPercent: Int = 20,
+    val targetPercent: Int = 85,
+    val estimate: ChargingEstimate = ChargingEstimator.estimate(
+        capacityWh = VietnamScooterCatalog.defaultScooter.batteryCapacityWh,
+        chargerWatts = VietnamScooterCatalog.defaultScooter.defaultChargerWatts,
+        chemistry = VietnamScooterCatalog.defaultScooter.chemistry,
+        startPercent = 20,
+        targetPercent = 85
+    ),
+    val estimatedFinishEpochMs: Long = System.currentTimeMillis(),
+    val timerPhase: TimerPhase = TimerPhase.IDLE,
+    val remainingSeconds: Long = 0L,
+    val totalDurationSeconds: Long = 0L,
+    val timerEndEpochMs: Long = 0L,
+    val timerScooterName: String = "",
+    val timerStartPercent: Int = 20,
+    val timerTargetPercent: Int = 85,
+    val isAlarmRinging: Boolean = false,
+    val searchQuery: String = "",
+    val selectedBrandFilter: EvBrand? = null
+) {
+    val timerProgressFraction: Float
+        get() {
+            if (totalDurationSeconds <= 0L) return 0f
+            val elapsed = (totalDurationSeconds - remainingSeconds).coerceAtLeast(0L)
+            return (elapsed.toFloat() / totalDurationSeconds.toFloat()).coerceIn(0f, 1f)
+        }
+
+    val liveEstimatedPercent: Int
+        get() = ChargingEstimator.estimateLivePercent(
+            startPercent = timerStartPercent,
+            targetPercent = timerTargetPercent,
+            progressFraction = timerProgressFraction
+        )
+}
+
+class ChargingViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = PreferencesRepository(application)
+    private val appContext get() = getApplication<Application>()
+
+    private val currentTimeMillisFlow = MutableStateFlow(System.currentTimeMillis())
+    private val searchQueryFlow = MutableStateFlow("")
+    private val brandFilterFlow = MutableStateFlow<EvBrand?>(null)
+
+    @Volatile
+    private var latestPersistedState: PersistedAppState = PersistedAppState()
+
+    private val filterFlow = combine(searchQueryFlow, brandFilterFlow) { query, brand ->
+        query to brand
+    }
+
+    private val audioFlow = combine(
+        AlarmPlayer.isRinging,
+        AlarmPlayer.previewingRingtoneId
+    ) { ringing, previewId ->
+        ringing to previewId
+    }
+
+    val uiState: StateFlow<ChargingUiState> = combine(
+        repository.stateFlow.onEach { latestPersistedState = it },
+        audioFlow,
+        currentTimeMillisFlow,
+        filterFlow
+    ) { persisted, (isRinging, previewId), nowMs, (query, brandFilter) ->
+        buildUiState(persisted, isRinging, previewId, nowMs, query, brandFilter)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ChargingUiState(isLoaded = false)
+    )
+
+    init {
+        AlarmPlayer.ensureNotificationChannel(appContext)
+        startTickerLoop()
+    }
+
+    private fun startTickerLoop() {
+        viewModelScope.launch {
+            while (true) {
+                val now = System.currentTimeMillis()
+                val persisted = latestPersistedState
+                currentTimeMillisFlow.value = now
+
+                if (persisted.timerPhase == TimerPhase.RUNNING &&
+                    persisted.timerEndEpochMs > 0L &&
+                    now >= persisted.timerEndEpochMs
+                ) {
+                    val allScooters = persisted.customScooters + VietnamScooterCatalog.builtInScooters
+                    val selected = allScooters.find { it.id == persisted.selectedScooterId }
+                        ?: VietnamScooterCatalog.defaultScooter
+                    val scooterName = persisted.timerScooterName.ifBlank { selected.name }
+                    val ringtone = AlarmRingtone.fromId(persisted.selectedRingtoneId)
+                    triggerAlarmCompletion(
+                        scooterName = scooterName,
+                        targetPercent = persisted.timerTargetPercent,
+                        ringtone = ringtone
+                    )
+                }
+                delay(400L)
+            }
+        }
+    }
+
+    private fun buildUiState(
+        persisted: PersistedAppState,
+        isRinging: Boolean,
+        previewId: String?,
+        nowMs: Long,
+        query: String,
+        brandFilter: EvBrand?
+    ): ChargingUiState {
+        val allScooters = persisted.customScooters + VietnamScooterCatalog.builtInScooters
+        val selected = allScooters.find { it.id == persisted.selectedScooterId }
+            ?: VietnamScooterCatalog.defaultScooter
+
+        val isOverride = persisted.customChargerWatts > 0 &&
+            persisted.customChargerWatts != selected.defaultChargerWatts
+        val activeWatts = if (persisted.customChargerWatts > 0) {
+            persisted.customChargerWatts
+        } else {
+            selected.defaultChargerWatts
+        }
+
+        val dualConfig = selected.dualBatteryConfig
+        val activePackOption = if (dualConfig != null && !dualConfig.chargesSimultaneously) {
+            dualConfig.packs.find { it.id == persisted.selectedBatteryPackId }
+                ?: dualConfig.packs.firstOrNull()
+        } else {
+            null
+        }
+        val activeNominalCapacityWh = activePackOption?.capacityWh ?: selected.batteryCapacityWh
+
+        val batteryHealth = ChargingEstimator.estimateBatteryHealth(
+            nominalCapacityWh = activeNominalCapacityWh,
+            chemistry = selected.chemistry,
+            yearsUsed = persisted.batteryAgeYears,
+            usageIntensity = persisted.usageIntensity,
+            chargingHabit = persisted.chargingHabit
+        )
+
+        val startPct = persisted.startPercent.coerceIn(0, 99)
+        val targetPct = persisted.targetPercent.coerceIn(0, 100)
+
+        val estimate = ChargingEstimator.estimate(
+            capacityWh = batteryHealth.effectiveCapacityWh,
+            chargerWatts = activeWatts,
+            chemistry = selected.chemistry,
+            startPercent = startPct,
+            targetPercent = targetPct
+        )
+
+        val effectivePhase = when {
+            isRinging || persisted.timerPhase == TimerPhase.RINGING -> TimerPhase.RINGING
+            persisted.timerPhase == TimerPhase.RUNNING &&
+                persisted.timerEndEpochMs > 0L &&
+                nowMs >= persisted.timerEndEpochMs -> TimerPhase.RINGING
+            else -> persisted.timerPhase
+        }
+
+        val remainingSec = when (effectivePhase) {
+            TimerPhase.RUNNING -> ((persisted.timerEndEpochMs - nowMs + 999L) / 1000L).coerceAtLeast(0L)
+            TimerPhase.PAUSED -> persisted.timerPausedRemainingSec.coerceAtLeast(0L)
+            TimerPhase.RINGING, TimerPhase.IDLE -> 0L
+        }
+
+        val ringtone = AlarmRingtone.fromId(persisted.selectedRingtoneId)
+
+        return ChargingUiState(
+            isLoaded = true,
+            onboardingCompleted = persisted.onboardingCompleted,
+            userName = persisted.userName,
+            batteryAgeYears = persisted.batteryAgeYears,
+            usageIntensity = persisted.usageIntensity,
+            chargingHabit = persisted.chargingHabit,
+            themeMode = persisted.themeMode,
+            batteryHealth = batteryHealth,
+            selectedRingtone = ringtone,
+            previewingRingtoneId = previewId,
+            allScooters = allScooters,
+            selectedScooter = selected,
+            selectedBatteryPackId = activePackOption?.id ?: persisted.selectedBatteryPackId,
+            activePackOption = activePackOption,
+            activeNominalCapacityWh = activeNominalCapacityWh,
+            activeChargerWatts = activeWatts,
+            isCustomChargerOverride = isOverride,
+            startPercent = startPct,
+            targetPercent = targetPct,
+            estimate = estimate,
+            estimatedFinishEpochMs = nowMs + estimate.totalSeconds * 1000L,
+            timerPhase = effectivePhase,
+            remainingSeconds = remainingSec,
+            totalDurationSeconds = persisted.timerTotalDurationSec,
+            timerEndEpochMs = persisted.timerEndEpochMs,
+            timerScooterName = persisted.timerScooterName.ifBlank { selected.name },
+            timerStartPercent = persisted.timerStartPercent,
+            timerTargetPercent = persisted.timerTargetPercent,
+            isAlarmRinging = effectivePhase == TimerPhase.RINGING,
+            searchQuery = query,
+            selectedBrandFilter = brandFilter
+        )
+    }
+
+    fun completeOnboarding(
+        userName: String,
+        scooterId: String,
+        batteryAgeYears: Float,
+        usageIntensity: UsageIntensity,
+        chargingHabit: ChargingHabit
+    ) {
+        viewModelScope.launch {
+            repository.completeOnboarding(
+                userName = userName,
+                scooterId = scooterId,
+                batteryAgeYears = batteryAgeYears,
+                usageIntensity = usageIntensity,
+                chargingHabit = chargingHabit
+            )
+        }
+    }
+
+    fun updateUserProfile(
+        userName: String,
+        batteryAgeYears: Float,
+        usageIntensity: UsageIntensity,
+        chargingHabit: ChargingHabit
+    ) {
+        viewModelScope.launch {
+            repository.updateUserProfile(
+                userName = userName,
+                batteryAgeYears = batteryAgeYears,
+                usageIntensity = usageIntensity,
+                chargingHabit = chargingHabit
+            )
+        }
+    }
+
+    fun updateThemeMode(themeMode: AppThemeMode) {
+        viewModelScope.launch {
+            repository.updateThemeMode(themeMode)
+        }
+    }
+
+    fun selectRingtone(ringtone: AlarmRingtone) {
+        viewModelScope.launch {
+            repository.updateRingtone(ringtone.id)
+        }
+    }
+
+    fun toggleRingtonePreview(ringtone: AlarmRingtone) {
+        AlarmPlayer.togglePreview(appContext, ringtone)
+    }
+
+    fun stopRingtonePreview() {
+        AlarmPlayer.stopPreview()
+    }
+
+    fun selectScooter(scooter: ElectricScooter) {
+        viewModelScope.launch {
+            repository.updateSelection(scooter.id, 0)
+        }
+    }
+
+    fun selectBatteryPack(packId: String) {
+        viewModelScope.launch {
+            repository.updateSelectedBatteryPack(packId)
+        }
+    }
+
+    fun setChargerWatts(watts: Int) {
+        val safeWatts = watts.coerceIn(50, 5000)
+        viewModelScope.launch {
+            repository.updateSelection(uiState.value.selectedScooter.id, safeWatts)
+        }
+    }
+
+    fun resetToDefaultCharger() {
+        viewModelScope.launch {
+            repository.updateSelection(uiState.value.selectedScooter.id, 0)
+        }
+    }
+
+    fun updateStartPercent(startPct: Int) {
+        val clampedStart = startPct.coerceIn(0, 99)
+        val currentTarget = uiState.value.targetPercent
+        val adjustedTarget = if (currentTarget <= clampedStart) {
+            (clampedStart + 5).coerceAtMost(100)
+        } else {
+            currentTarget
+        }
+        viewModelScope.launch {
+            repository.updateBatteryRange(clampedStart, adjustedTarget)
+        }
+    }
+
+    fun updateTargetPercent(targetPct: Int) {
+        val clampedTarget = targetPct.coerceIn(1, 100)
+        val currentStart = uiState.value.startPercent
+        val adjustedStart = if (currentStart >= clampedTarget) {
+            (clampedTarget - 5).coerceAtLeast(0)
+        } else {
+            currentStart
+        }
+        viewModelScope.launch {
+            repository.updateBatteryRange(adjustedStart, clampedTarget)
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        searchQueryFlow.value = query
+    }
+
+    fun selectBrandFilter(brand: EvBrand?) {
+        brandFilterFlow.value = brand
+    }
+
+    fun addCustomScooter(
+        name: String,
+        capacityWh: Int,
+        chargerWatts: Int,
+        chemistry: BatteryChemistry
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || capacityWh <= 0 || chargerWatts <= 0) return
+
+        val newScooter = ElectricScooter(
+            id = "custom_${System.currentTimeMillis()}",
+            brand = EvBrand.OTHER,
+            name = trimmed,
+            batteryCapacityWh = capacityWh,
+            voltageSpec = "Tùy chỉnh · ${capacityWh}Wh",
+            chemistry = chemistry,
+            defaultChargerWatts = chargerWatts,
+            isCustom = true
+        )
+
+        viewModelScope.launch {
+            val currentCustom = uiState.value.allScooters.filter { it.isCustom }
+            repository.saveCustomScooters(listOf(newScooter) + currentCustom)
+            repository.updateSelection(newScooter.id, 0)
+        }
+    }
+
+    fun deleteCustomScooter(scooterId: String) {
+        viewModelScope.launch {
+            val updatedCustom = uiState.value.allScooters
+                .filter { it.isCustom && it.id != scooterId }
+            repository.saveCustomScooters(updatedCustom)
+            if (uiState.value.selectedScooter.id == scooterId) {
+                repository.updateSelection(VietnamScooterCatalog.defaultScooter.id, 0)
+            }
+        }
+    }
+
+    fun startCountdown(overrideSecondsForDemo: Long? = null) {
+        val current = uiState.value
+        val durationSec = overrideSecondsForDemo ?: current.estimate.totalSeconds
+        if (durationSec <= 0L) return
+
+        val now = System.currentTimeMillis()
+        val endMs = now + durationSec * 1000L
+        val scooterName = if (current.activePackOption != null) {
+            "${current.selectedScooter.name} · ${current.activePackOption.labelVi}"
+        } else {
+            current.selectedScooter.name
+        }
+
+        AlarmPlayer.stopAlarm(appContext)
+        AlarmPlayer.stopPreview()
+        ChargingAlarmScheduler.scheduleAlarm(
+            context = appContext,
+            triggerAtMillis = endMs,
+            scooterName = scooterName,
+            targetPercent = current.targetPercent,
+            ringtoneId = current.selectedRingtone.id
+        )
+        AlarmPlayer.postOngoingChargingNotification(
+            context = appContext,
+            scooterName = scooterName,
+            startPercent = current.startPercent,
+            targetPercent = current.targetPercent,
+            finishClock = ChargingEstimator.formatClockTime(endMs)
+        )
+
+        viewModelScope.launch {
+            repository.saveTimerRunning(
+                endEpochMs = endMs,
+                totalDurationSec = durationSec,
+                scooterName = scooterName,
+                startPercent = current.startPercent,
+                targetPercent = current.targetPercent
+            )
+            currentTimeMillisFlow.value = now
+        }
+    }
+
+    fun pauseCountdown() {
+        val current = uiState.value
+        if (current.timerPhase != TimerPhase.RUNNING) return
+
+        ChargingAlarmScheduler.cancelAlarm(appContext)
+        AlarmPlayer.cancelOngoingChargingNotification(appContext)
+        val remaining = current.remainingSeconds.coerceAtLeast(1L)
+        viewModelScope.launch {
+            repository.saveTimerPaused(remaining)
+        }
+    }
+
+    fun resumeCountdown() {
+        val current = uiState.value
+        if (current.timerPhase != TimerPhase.PAUSED) return
+
+        val now = System.currentTimeMillis()
+        val newEndMs = now + current.remainingSeconds.coerceAtLeast(1L) * 1000L
+        ChargingAlarmScheduler.scheduleAlarm(
+            context = appContext,
+            triggerAtMillis = newEndMs,
+            scooterName = current.timerScooterName,
+            targetPercent = current.timerTargetPercent,
+            ringtoneId = current.selectedRingtone.id
+        )
+        AlarmPlayer.postOngoingChargingNotification(
+            context = appContext,
+            scooterName = current.timerScooterName,
+            startPercent = current.timerStartPercent,
+            targetPercent = current.timerTargetPercent,
+            finishClock = ChargingEstimator.formatClockTime(newEndMs)
+        )
+        viewModelScope.launch {
+            repository.saveTimerResumed(newEndMs)
+            currentTimeMillisFlow.value = now
+        }
+    }
+
+    fun addFiveMinutes() {
+        val current = uiState.value
+        val extraSec = 300L
+        when (current.timerPhase) {
+            TimerPhase.RUNNING -> {
+                val now = System.currentTimeMillis()
+                val newEndMs = current.timerEndEpochMs + extraSec * 1000L
+                val newTotal = current.totalDurationSeconds + extraSec
+                ChargingAlarmScheduler.scheduleAlarm(
+                    context = appContext,
+                    triggerAtMillis = newEndMs,
+                    scooterName = current.timerScooterName,
+                    targetPercent = current.timerTargetPercent,
+                    ringtoneId = current.selectedRingtone.id
+                )
+                AlarmPlayer.postOngoingChargingNotification(
+                    context = appContext,
+                    scooterName = current.timerScooterName,
+                    startPercent = current.timerStartPercent,
+                    targetPercent = current.timerTargetPercent,
+                    finishClock = ChargingEstimator.formatClockTime(newEndMs)
+                )
+                viewModelScope.launch {
+                    repository.saveTimerRunning(
+                        endEpochMs = newEndMs,
+                        totalDurationSec = newTotal,
+                        scooterName = current.timerScooterName,
+                        startPercent = current.timerStartPercent,
+                        targetPercent = current.timerTargetPercent
+                    )
+                    currentTimeMillisFlow.value = now
+                }
+            }
+            TimerPhase.PAUSED -> {
+                val newRemaining = current.remainingSeconds + extraSec
+                viewModelScope.launch {
+                    repository.saveTimerPaused(newRemaining)
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    fun cancelCountdown() {
+        AlarmPlayer.stopAlarm(appContext)
+        ChargingAlarmScheduler.cancelAlarm(appContext)
+        viewModelScope.launch {
+            repository.clearTimer()
+        }
+    }
+
+    fun testAlarmRing() {
+        val current = uiState.value
+        val scooterName = if (current.activePackOption != null) {
+            "${current.selectedScooter.name} · ${current.activePackOption.labelVi}"
+        } else {
+            current.selectedScooter.name
+        }
+        triggerAlarmCompletion(
+            scooterName = scooterName,
+            targetPercent = current.targetPercent,
+            ringtone = current.selectedRingtone
+        )
+    }
+
+    fun dismissAlarm() {
+        AlarmPlayer.stopAlarm(appContext)
+        ChargingAlarmScheduler.cancelAlarm(appContext)
+        viewModelScope.launch {
+            repository.clearTimer()
+        }
+    }
+
+    private fun triggerAlarmCompletion(
+        scooterName: String,
+        targetPercent: Int,
+        ringtone: AlarmRingtone
+    ) {
+        AlarmPlayer.startAlarm(appContext, ringtone)
+        AlarmPlayer.postAlarmNotification(appContext, scooterName, targetPercent)
+        viewModelScope.launch {
+            repository.saveTimerRinging()
+        }
+    }
+}
