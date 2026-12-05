@@ -88,9 +88,12 @@
 
     <string name="settings_title">Cài đặt &amp; Hồ sơ xe</string>
     <string name="settings_profile_section">Thông tin người dùng &amp; Pin</string>
-    <string name="settings_ringtone_section">Nhạc chuông báo rút sạc</string>
-    <string name="settings_ringtone_hint">Chọn 1 trong 5 giai điệu báo khi pin đạt mức mong muốn</string>
+    <string name="settings_ringtone_section">Nhạc chuông &amp; Giọng nói báo sạc</string>
+    <string name="settings_ringtone_hint">Chọn nhạc chuông hệ thống hoặc tự ghi âm giọng nói của bạn</string>
     <string name="ringtone_preview">Nghe thử</string>
     <string name="ringtone_stop_preview">Dừng</string>
     <string name="ringtone_selected">Đang chọn</string>
+    <string name="voice_alarm_title">Giọng nói của bạn</string>
+    <string name="logout_action">Đăng xuất</string>
+    <string name="logout_subtitle">Quay về màn hình thiết lập để đổi người dùng hoặc xe mới</string>
 </resources>

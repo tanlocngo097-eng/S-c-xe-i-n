@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,14 +19,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ElectricScooter
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -30,9 +41,10 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,6 +58,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -56,13 +69,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.R
+import com.example.alarm.VoiceRecorderManager
 import com.example.data.AlarmRingtone
 import com.example.data.AppThemeMode
 import com.example.data.ChargingEstimator
@@ -87,16 +104,58 @@ fun SettingsScreen(
     onSelectRingtone: (AlarmRingtone) -> Unit,
     onToggleRingtonePreview: (AlarmRingtone) -> Unit,
     onStopRingtonePreview: () -> Unit,
+    onSelectCustomVoice: () -> Unit,
+    onStartVoiceRecording: () -> Unit,
+    onStopVoiceRecording: () -> Unit,
+    onCancelVoiceRecording: () -> Unit,
+    onDeleteCustomVoice: () -> Unit,
+    onToggleCustomVoicePreview: () -> Unit,
+    onClearVoiceError: () -> Unit,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var showNameDialog by remember { mutableStateOf(false) }
     var showBatteryHealthSheet by remember { mutableStateOf(false) }
     var showRingtoneSheet by remember { mutableStateOf(false) }
+    var showLogoutConfirmDialog by remember { mutableStateOf(false) }
+    var micPermissionDenied by remember { mutableStateOf(false) }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            micPermissionDenied = false
+            onStartVoiceRecording()
+        } else {
+            micPermissionDenied = true
+        }
+    }
+
+    fun requestMicAndRecord() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            micPermissionDenied = false
+            onStartVoiceRecording()
+        } else {
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
             onStopRingtonePreview()
+            onCancelVoiceRecording()
         }
+    }
+
+    val soundRowSubtitle = if (uiState.isCustomVoiceSelected && uiState.hasCustomVoiceRecording) {
+        "Giọng nói của bạn (${uiState.customVoiceDurationSeconds} giây) · Tự ghi âm nhắc rút sạc"
+    } else {
+        "${uiState.selectedRingtone.titleVi} · ${uiState.selectedRingtone.descVi}"
     }
 
     Box(
@@ -197,7 +256,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Nhạc chuông báo rút sạc
+            // 3. Nhạc chuông & Giọng nói báo rút sạc
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -211,11 +270,41 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         SettingsListRow(
-                            icon = Icons.Filled.MusicNote,
+                            icon = if (uiState.isCustomVoiceSelected && uiState.hasCustomVoiceRecording) {
+                                Icons.Filled.Mic
+                            } else {
+                                Icons.Filled.MusicNote
+                            },
                             title = stringResource(R.string.settings_ringtone_section),
-                            subtitle = "${uiState.selectedRingtone.titleVi} · ${uiState.selectedRingtone.descVi}",
+                            subtitle = soundRowSubtitle,
                             testTag = "settings_ringtone_row",
                             onClick = { showRingtoneSheet = true }
+                        )
+                    }
+                }
+            }
+
+            // 4. Tài khoản & Đăng xuất
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Tài khoản & Phiên sử dụng",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        SettingsListRow(
+                            icon = Icons.AutoMirrored.Filled.Logout,
+                            title = stringResource(R.string.logout_action),
+                            subtitle = stringResource(R.string.logout_subtitle),
+                            iconTint = MaterialTheme.colorScheme.error,
+                            titleColor = MaterialTheme.colorScheme.error,
+                            testTag = "settings_logout_row",
+                            onClick = { showLogoutConfirmDialog = true }
                         )
                     }
                 }
@@ -235,6 +324,38 @@ fun SettingsScreen(
                     uiState.chargingHabit
                 )
                 showNameDialog = false
+            }
+        )
+    }
+
+    if (showLogoutConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutConfirmDialog = false },
+            title = { Text("Đăng xuất hồ sơ?") },
+            text = {
+                Text(
+                    "Ứng dụng sẽ đặt lại tên, hồ sơ pin và dừng đồng hồ hẹn giờ hiện tại (nếu có) để bạn quay về màn hình thiết lập người dùng mới."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutConfirmDialog = false
+                        onLogout()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag("confirm_logout_button")
+                ) {
+                    Text(stringResource(R.string.logout_action))
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showLogoutConfirmDialog = false }) {
+                    Text(stringResource(R.string.cancel_action))
+                }
             }
         )
     }
@@ -427,6 +548,8 @@ fun SettingsScreen(
         ModalBottomSheet(
             onDismissRequest = {
                 onStopRingtonePreview()
+                onCancelVoiceRecording()
+                onClearVoiceError()
                 showRingtoneSheet = false
             },
             sheetState = sheetState,
@@ -435,6 +558,7 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -450,8 +574,27 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                // Custom Voice Recording Card
+                VoiceAlarmRecorderCard(
+                    uiState = uiState,
+                    micPermissionDenied = micPermissionDenied,
+                    onSelectCustomVoice = onSelectCustomVoice,
+                    onStartRecording = ::requestMicAndRecord,
+                    onStopRecording = onStopVoiceRecording,
+                    onCancelRecording = onCancelVoiceRecording,
+                    onDeleteRecording = onDeleteCustomVoice,
+                    onTogglePreview = onToggleCustomVoicePreview
+                )
+
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Nhạc chuông hệ thống",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 AlarmRingtone.entries.forEach { ringtone ->
-                    val isSelected = uiState.selectedRingtone == ringtone
+                    val isSelected = !uiState.isCustomVoiceSelected && uiState.selectedRingtone == ringtone
                     val isPreviewing = uiState.previewingRingtoneId == ringtone.id
 
                     Surface(
@@ -533,11 +676,276 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun VoiceAlarmRecorderCard(
+    uiState: ChargingUiState,
+    micPermissionDenied: Boolean,
+    onSelectCustomVoice: () -> Unit,
+    onStartRecording: () -> Unit,
+    onStopRecording: () -> Unit,
+    onCancelRecording: () -> Unit,
+    onDeleteRecording: () -> Unit,
+    onTogglePreview: () -> Unit
+) {
+    val isSelected = uiState.isCustomVoiceSelected && uiState.hasCustomVoiceRecording
+    val isPreviewing = uiState.previewingRingtoneId == AlarmRingtone.CUSTOM_VOICE_ID
+
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = when {
+            uiState.isRecordingVoice -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+            isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        border = when {
+            uiState.isRecordingVoice -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.error)
+            isSelected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+            else -> null
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .then(
+                if (!uiState.isRecordingVoice && uiState.hasCustomVoiceRecording) {
+                    Modifier.clickable(onClick = onSelectCustomVoice)
+                } else {
+                    Modifier
+                }
+            )
+            .testTag("custom_voice_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (uiState.isRecordingVoice) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = String.format(
+                                Locale.US,
+                                "Đang ghi âm · 00:%02d / 00:%02d",
+                                uiState.recordingVoiceSeconds,
+                                VoiceRecorderManager.MAX_DURATION_SECONDS
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Nói lời nhắc của bạn (VD: \"Xe đầy pin rồi, rút sạc ngay nhé!\")",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                LinearProgressIndicator(
+                    progress = {
+                        (uiState.recordingVoiceSeconds.toFloat() /
+                            VoiceRecorderManager.MAX_DURATION_SECONDS.toFloat()).coerceIn(0f, 1f)
+                    },
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onCancelRecording,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("cancel_voice_recording_button")
+                    ) {
+                        Text(stringResource(R.string.cancel_action))
+                    }
+                    Button(
+                        onClick = onStopRecording,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("stop_save_voice_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Stop,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Dừng & Lưu")
+                    }
+                }
+            } else if (uiState.hasCustomVoiceRecording) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isSelected) {
+                            Icons.Filled.CheckCircle
+                        } else {
+                            Icons.Filled.RadioButtonUnchecked
+                        },
+                        contentDescription = null,
+                        tint = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.voice_alarm_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Bản ghi âm ${uiState.customVoiceDurationSeconds} giây · Phát lặp lại khi báo sạc",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    FilledTonalIconButton(
+                        onClick = onTogglePreview,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("preview_custom_voice")
+                    ) {
+                        Icon(
+                            imageVector = if (isPreviewing) {
+                                Icons.Filled.Stop
+                            } else {
+                                Icons.Filled.PlayArrow
+                            },
+                            contentDescription = if (isPreviewing) {
+                                stringResource(R.string.ringtone_stop_preview)
+                            } else {
+                                stringResource(R.string.ringtone_preview)
+                            }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onStartRecording,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("rerecord_voice_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Mic,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Ghi âm lại")
+                    }
+                    TextButton(
+                        onClick = onDeleteRecording,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        ),
+                        modifier = Modifier.testTag("delete_voice_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.delete_action))
+                    }
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Mic,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Tự ghi âm giọng nói báo sạc",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Thu âm lời nhắc của chính bạn (tối đa 30 giây) để phát khi xe sạc xong.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onStartRecording,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("record_voice_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Mic,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Bắt đầu ghi âm giọng nói")
+                }
+            }
+
+            if (micPermissionDenied) {
+                Text(
+                    text = "Bạn cần cấp quyền Micro để ghi âm giọng nói làm chuông báo rút sạc.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else if (uiState.voiceRecorderError != null) {
+                Text(
+                    text = uiState.voiceRecorderError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsListRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
     testTag: String,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit
 ) {
     Row(
@@ -552,13 +960,14 @@ private fun SettingsListRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = iconTint,
             modifier = Modifier.size(22.dp)
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
+                color = titleColor,
                 fontWeight = FontWeight.SemiBold
             )
             Text(

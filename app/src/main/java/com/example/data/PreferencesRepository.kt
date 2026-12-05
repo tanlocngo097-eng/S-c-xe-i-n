@@ -223,6 +223,20 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun logout() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ONBOARDING_COMPLETED] = false
+            prefs[Keys.USER_NAME] = ""
+            prefs[Keys.BATTERY_AGE_YEARS] = 0f
+            prefs[Keys.USAGE_INTENSITY] = UsageIntensity.MODERATE.id
+            prefs[Keys.CHARGING_HABIT] = ChargingHabit.FULL_100.id
+            prefs[Keys.TIMER_PHASE] = TimerPhase.IDLE.name
+            prefs[Keys.TIMER_END_EPOCH_MS] = 0L
+            prefs[Keys.TIMER_PAUSED_REMAINING_SEC] = 0L
+            prefs[Keys.TIMER_TOTAL_DURATION_SEC] = 0L
+        }
+    }
+
     private fun encodeCustomScooters(scooters: List<ElectricScooter>): String {
         return scooters.joinToString("\n") { s ->
             val safeName = s.name.replace("|", " ").replace("\n", " ")

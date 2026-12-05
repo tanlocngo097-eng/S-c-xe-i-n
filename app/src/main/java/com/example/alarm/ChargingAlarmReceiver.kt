@@ -15,9 +15,10 @@ class ChargingAlarmReceiver : BroadcastReceiver() {
             ?: "Xe máy điện"
         val targetPercent = intent.getIntExtra(ChargingAlarmScheduler.EXTRA_TARGET_PERCENT, 80)
         val ringtoneId = intent.getStringExtra(ChargingAlarmScheduler.EXTRA_RINGTONE_ID)
+        val useCustomVoice = ringtoneId == AlarmRingtone.CUSTOM_VOICE_ID
         val ringtone = AlarmRingtone.fromId(ringtoneId)
 
-        AlarmPlayer.startAlarm(context, ringtone)
+        AlarmPlayer.startAlarm(context, ringtone, useCustomVoice = useCustomVoice)
         AlarmPlayer.postAlarmNotification(context, scooterName, targetPercent)
 
         val pendingResult = goAsync()

@@ -145,6 +145,8 @@ enum class AlarmRingtone(
     );
 
     companion object {
+        const val CUSTOM_VOICE_ID = "custom_voice"
+
         fun fromId(id: String?): AlarmRingtone {
             return entries.find { it.id == id } ?: DIGITAL_BEEP
         }

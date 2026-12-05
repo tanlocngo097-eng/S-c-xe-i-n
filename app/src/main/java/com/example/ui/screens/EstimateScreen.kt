@@ -427,7 +427,7 @@ private fun HeroEstimateActionCard(
             }
 
             Text(
-                text = "Nạp +$deltaPct% · Chuông ${uiState.selectedRingtone.titleVi}",
+                text = "Nạp +$deltaPct% · Chuông ${uiState.activeAlarmSoundTitleVi}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -573,7 +573,7 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
                 }
                 DetailInfoRow(
                     label = "Nhạc chuông báo",
-                    value = uiState.selectedRingtone.titleVi
+                    value = uiState.activeAlarmSoundTitleVi
                 )
 
                 if (estimate.includesTaperPhase) {

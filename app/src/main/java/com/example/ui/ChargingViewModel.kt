@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alarm.AlarmPlayer
 import com.example.alarm.ChargingAlarmScheduler
+import com.example.alarm.VoiceRecorderManager
 import com.example.data.AlarmRingtone
 import com.example.data.AppThemeMode
 import com.example.data.BatteryChemistry
@@ -43,6 +44,12 @@ data class ChargingUiState(
         yearsUsed = 0f
     ),
     val selectedRingtone: AlarmRingtone = AlarmRingtone.DIGITAL_BEEP,
+    val isCustomVoiceSelected: Boolean = false,
+    val hasCustomVoiceRecording: Boolean = false,
+    val customVoiceDurationSeconds: Int = 0,
+    val isRecordingVoice: Boolean = false,
+    val recordingVoiceSeconds: Int = 0,
+    val voiceRecorderError: String? = null,
     val previewingRingtoneId: String? = null,
     val allScooters: List<ElectricScooter> = VietnamScooterCatalog.builtInScooters,
     val selectedScooter: ElectricScooter = VietnamScooterCatalog.defaultScooter,
@@ -85,7 +92,31 @@ data class ChargingUiState(
             targetPercent = timerTargetPercent,
             progressFraction = timerProgressFraction
         )
+
+    val activeAlarmSoundTitleVi: String
+        get() = if (isCustomVoiceSelected && hasCustomVoiceRecording) {
+            "Giọng nói của bạn"
+        } else {
+            selectedRingtone.titleVi
+        }
+
+    val activeAlarmSoundId: String
+        get() = if (isCustomVoiceSelected && hasCustomVoiceRecording) {
+            AlarmRingtone.CUSTOM_VOICE_ID
+        } else {
+            selectedRingtone.id
+        }
 }
+
+private data class AudioAndVoiceState(
+    val isRinging: Boolean,
+    val previewId: String?,
+    val isRecording: Boolean,
+    val recordingSec: Int,
+    val hasRecording: Boolean,
+    val savedDurationSec: Int,
+    val recorderError: String?
+)
 
 class ChargingViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -103,11 +134,30 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         query to brand
     }
 
+    private val voiceRecordingFlow = combine(
+        VoiceRecorderManager.isRecording,
+        VoiceRecorderManager.recordingSeconds,
+        VoiceRecorderManager.hasRecording,
+        VoiceRecorderManager.savedDurationSeconds,
+        VoiceRecorderManager.recorderError
+    ) { isRec, recSec, hasRec, savedSec, err ->
+        AudioAndVoiceState(
+            isRinging = false,
+            previewId = null,
+            isRecording = isRec,
+            recordingSec = recSec,
+            hasRecording = hasRec,
+            savedDurationSec = savedSec,
+            recorderError = err
+        )
+    }
+
     private val audioFlow = combine(
         AlarmPlayer.isRinging,
-        AlarmPlayer.previewingRingtoneId
-    ) { ringing, previewId ->
-        ringing to previewId
+        AlarmPlayer.previewingRingtoneId,
+        voiceRecordingFlow
+    ) { ringing, previewId, voice ->
+        voice.copy(isRinging = ringing, previewId = previewId)
     }
 
     val uiState: StateFlow<ChargingUiState> = combine(
@@ -115,8 +165,8 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         audioFlow,
         currentTimeMillisFlow,
         filterFlow
-    ) { persisted, (isRinging, previewId), nowMs, (query, brandFilter) ->
-        buildUiState(persisted, isRinging, previewId, nowMs, query, brandFilter)
+    ) { persisted, audioVoice, nowMs, (query, brandFilter) ->
+        buildUiState(persisted, audioVoice, nowMs, query, brandFilter)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -125,6 +175,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
 
     init {
         AlarmPlayer.ensureNotificationChannel(appContext)
+        VoiceRecorderManager.refreshSavedStatus(appContext)
         startTickerLoop()
     }
 
@@ -134,6 +185,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
                 val now = System.currentTimeMillis()
                 val persisted = latestPersistedState
                 currentTimeMillisFlow.value = now
+                VoiceRecorderManager.updateElapsedSeconds(appContext)
 
                 if (persisted.timerPhase == TimerPhase.RUNNING &&
                     persisted.timerEndEpochMs > 0L &&
@@ -144,10 +196,12 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
                         ?: VietnamScooterCatalog.defaultScooter
                     val scooterName = persisted.timerScooterName.ifBlank { selected.name }
                     val ringtone = AlarmRingtone.fromId(persisted.selectedRingtoneId)
+                    val useCustomVoice = persisted.selectedRingtoneId == AlarmRingtone.CUSTOM_VOICE_ID
                     triggerAlarmCompletion(
                         scooterName = scooterName,
                         targetPercent = persisted.timerTargetPercent,
-                        ringtone = ringtone
+                        ringtone = ringtone,
+                        useCustomVoice = useCustomVoice
                     )
                 }
                 delay(400L)
@@ -157,8 +211,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
 
     private fun buildUiState(
         persisted: PersistedAppState,
-        isRinging: Boolean,
-        previewId: String?,
+        audioVoice: AudioAndVoiceState,
         nowMs: Long,
         query: String,
         brandFilter: EvBrand?
@@ -204,7 +257,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         )
 
         val effectivePhase = when {
-            isRinging || persisted.timerPhase == TimerPhase.RINGING -> TimerPhase.RINGING
+            audioVoice.isRinging || persisted.timerPhase == TimerPhase.RINGING -> TimerPhase.RINGING
             persisted.timerPhase == TimerPhase.RUNNING &&
                 persisted.timerEndEpochMs > 0L &&
                 nowMs >= persisted.timerEndEpochMs -> TimerPhase.RINGING
@@ -218,6 +271,8 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         }
 
         val ringtone = AlarmRingtone.fromId(persisted.selectedRingtoneId)
+        val isCustomVoiceSelected = persisted.selectedRingtoneId == AlarmRingtone.CUSTOM_VOICE_ID &&
+            audioVoice.hasRecording
 
         return ChargingUiState(
             isLoaded = true,
@@ -229,7 +284,13 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             themeMode = persisted.themeMode,
             batteryHealth = batteryHealth,
             selectedRingtone = ringtone,
-            previewingRingtoneId = previewId,
+            isCustomVoiceSelected = isCustomVoiceSelected,
+            hasCustomVoiceRecording = audioVoice.hasRecording,
+            customVoiceDurationSeconds = audioVoice.savedDurationSec,
+            isRecordingVoice = audioVoice.isRecording,
+            recordingVoiceSeconds = audioVoice.recordingSec,
+            voiceRecorderError = audioVoice.recorderError,
+            previewingRingtoneId = audioVoice.previewId,
             allScooters = allScooters,
             selectedScooter = selected,
             selectedBatteryPackId = activePackOption?.id ?: persisted.selectedBatteryPackId,
@@ -300,12 +361,63 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun selectCustomVoiceAlarm() {
+        if (!VoiceRecorderManager.hasRecording.value) return
+        viewModelScope.launch {
+            repository.updateRingtone(AlarmRingtone.CUSTOM_VOICE_ID)
+        }
+    }
+
+    fun startVoiceRecording() {
+        VoiceRecorderManager.startRecording(appContext)
+    }
+
+    fun stopAndSaveVoiceRecording() {
+        val saved = VoiceRecorderManager.stopRecording(appContext)
+        if (saved) {
+            viewModelScope.launch {
+                repository.updateRingtone(AlarmRingtone.CUSTOM_VOICE_ID)
+            }
+        }
+    }
+
+    fun cancelVoiceRecording() {
+        VoiceRecorderManager.cancelRecordingIfActive(appContext)
+    }
+
+    fun deleteCustomVoiceRecording() {
+        VoiceRecorderManager.deleteRecording(appContext)
+        if (latestPersistedState.selectedRingtoneId == AlarmRingtone.CUSTOM_VOICE_ID) {
+            viewModelScope.launch {
+                repository.updateRingtone(AlarmRingtone.DIGITAL_BEEP.id)
+            }
+        }
+    }
+
+    fun clearVoiceRecorderError() {
+        VoiceRecorderManager.clearError()
+    }
+
+    fun toggleCustomVoicePreview() {
+        AlarmPlayer.toggleCustomVoicePreview(appContext)
+    }
+
     fun toggleRingtonePreview(ringtone: AlarmRingtone) {
         AlarmPlayer.togglePreview(appContext, ringtone)
     }
 
     fun stopRingtonePreview() {
         AlarmPlayer.stopPreview()
+    }
+
+    fun logout() {
+        AlarmPlayer.stopAlarm(appContext)
+        AlarmPlayer.stopPreview()
+        VoiceRecorderManager.cancelRecordingIfActive(appContext)
+        ChargingAlarmScheduler.cancelAlarm(appContext)
+        viewModelScope.launch {
+            repository.logout()
+        }
     }
 
     fun selectScooter(scooter: ElectricScooter) {
@@ -425,7 +537,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             triggerAtMillis = endMs,
             scooterName = scooterName,
             targetPercent = current.targetPercent,
-            ringtoneId = current.selectedRingtone.id
+            ringtoneId = current.activeAlarmSoundId
         )
         AlarmPlayer.postOngoingChargingNotification(
             context = appContext,
@@ -470,7 +582,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             triggerAtMillis = newEndMs,
             scooterName = current.timerScooterName,
             targetPercent = current.timerTargetPercent,
-            ringtoneId = current.selectedRingtone.id
+            ringtoneId = current.activeAlarmSoundId
         )
         AlarmPlayer.postOngoingChargingNotification(
             context = appContext,
@@ -498,7 +610,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
                     triggerAtMillis = newEndMs,
                     scooterName = current.timerScooterName,
                     targetPercent = current.timerTargetPercent,
-                    ringtoneId = current.selectedRingtone.id
+                    ringtoneId = current.activeAlarmSoundId
                 )
                 AlarmPlayer.postOngoingChargingNotification(
                     context = appContext,
@@ -546,7 +658,8 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         triggerAlarmCompletion(
             scooterName = scooterName,
             targetPercent = current.targetPercent,
-            ringtone = current.selectedRingtone
+            ringtone = current.selectedRingtone,
+            useCustomVoice = current.isCustomVoiceSelected && current.hasCustomVoiceRecording
         )
     }
 
@@ -561,9 +674,10 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
     private fun triggerAlarmCompletion(
         scooterName: String,
         targetPercent: Int,
-        ringtone: AlarmRingtone
+        ringtone: AlarmRingtone,
+        useCustomVoice: Boolean
     ) {
-        AlarmPlayer.startAlarm(appContext, ringtone)
+        AlarmPlayer.startAlarm(appContext, ringtone, useCustomVoice = useCustomVoice)
         AlarmPlayer.postAlarmNotification(appContext, scooterName, targetPercent)
         viewModelScope.launch {
             repository.saveTimerRinging()

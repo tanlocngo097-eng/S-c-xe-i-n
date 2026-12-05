@@ -128,6 +128,28 @@ fun SacXeDienApp(
     viewModel: ChargingViewModel,
     uiState: ChargingUiState
 ) {
+    if (!uiState.isLoaded) {
+        Box(modifier = Modifier.fillMaxSize())
+        return
+    }
+
+    if (!uiState.onboardingCompleted) {
+        OnboardingScreen(
+            scooters = uiState.allScooters,
+            initialScooter = uiState.selectedScooter,
+            onComplete = viewModel::completeOnboarding
+        )
+        return
+    }
+
+    MainAppShell(viewModel = viewModel, uiState = uiState)
+}
+
+@Composable
+private fun MainAppShell(
+    viewModel: ChargingViewModel,
+    uiState: ChargingUiState
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_ESTIMATE
@@ -174,20 +196,6 @@ fun SacXeDienApp(
             launchSingleTop = true
             restoreState = true
         }
-    }
-
-    if (!uiState.isLoaded) {
-        Box(modifier = Modifier.fillMaxSize())
-        return
-    }
-
-    if (!uiState.onboardingCompleted) {
-        OnboardingScreen(
-            scooters = uiState.allScooters,
-            initialScooter = uiState.selectedScooter,
-            onComplete = viewModel::completeOnboarding
-        )
-        return
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -277,7 +285,15 @@ fun SacXeDienApp(
                                 onChangeScooterClick = { navController.navigate(ROUTE_CATALOG) },
                                 onSelectRingtone = viewModel::selectRingtone,
                                 onToggleRingtonePreview = viewModel::toggleRingtonePreview,
-                                onStopRingtonePreview = viewModel::stopRingtonePreview
+                                onStopRingtonePreview = viewModel::stopRingtonePreview,
+                                onSelectCustomVoice = viewModel::selectCustomVoiceAlarm,
+                                onStartVoiceRecording = viewModel::startVoiceRecording,
+                                onStopVoiceRecording = viewModel::stopAndSaveVoiceRecording,
+                                onCancelVoiceRecording = viewModel::cancelVoiceRecording,
+                                onDeleteCustomVoice = viewModel::deleteCustomVoiceRecording,
+                                onToggleCustomVoicePreview = viewModel::toggleCustomVoicePreview,
+                                onClearVoiceError = viewModel::clearVoiceRecorderError,
+                                onLogout = viewModel::logout
                             )
                         }
                     }

@@ -39,13 +39,17 @@ object AlarmPlayer {
     val previewingRingtoneId: StateFlow<String?> = _previewingRingtoneId.asStateFlow()
 
     @Synchronized
-    fun startAlarm(context: Context, ringtone: AlarmRingtone = AlarmRingtone.DIGITAL_BEEP) {
+    fun startAlarm(
+        context: Context,
+        ringtone: AlarmRingtone = AlarmRingtone.DIGITAL_BEEP,
+        useCustomVoice: Boolean = false
+    ) {
         val appContext = context.applicationContext
         stopPreview()
         if (_isRinging.value && mediaPlayer?.isPlaying == true) return
 
         _isRinging.value = true
-        startSound(appContext, ringtone)
+        startSound(appContext, ringtone, useCustomVoice)
         startVibration(appContext)
     }
 
@@ -112,6 +116,40 @@ object AlarmPlayer {
     }
 
     @Synchronized
+    fun toggleCustomVoicePreview(context: Context) {
+        if (_previewingRingtoneId.value == AlarmRingtone.CUSTOM_VOICE_ID) {
+            stopPreview()
+            return
+        }
+        stopPreview()
+
+        val appContext = context.applicationContext
+        val voiceFile = VoiceRecorderManager.getVoiceFileIfExists(appContext) ?: return
+        runCatching {
+            val player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                setDataSource(voiceFile.absolutePath)
+                setVolume(1.0f, 1.0f)
+                isLooping = false
+                setOnCompletionListener {
+                    stopPreview()
+                }
+                prepare()
+                start()
+            }
+            previewPlayer = player
+            _previewingRingtoneId.value = AlarmRingtone.CUSTOM_VOICE_ID
+        }.onFailure {
+            _previewingRingtoneId.value = null
+        }
+    }
+
+    @Synchronized
     fun stopPreview() {
         runCatching {
             previewPlayer?.let { player ->
@@ -126,7 +164,45 @@ object AlarmPlayer {
         _previewingRingtoneId.value = null
     }
 
-    private fun startSound(context: Context, ringtone: AlarmRingtone) {
+    private fun startSound(context: Context, ringtone: AlarmRingtone, useCustomVoice: Boolean) {
+        val playedCustomVoice = if (useCustomVoice) {
+            val voiceFile = VoiceRecorderManager.getVoiceFileIfExists(context)
+            if (voiceFile != null) {
+                runCatching {
+                    mediaPlayer?.release()
+                    val player = MediaPlayer().apply {
+                        setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        setDataSource(voiceFile.absolutePath)
+                        setVolume(1.0f, 1.0f)
+                        isLooping = true
+                        setOnCompletionListener { mp ->
+                            if (_isRinging.value) {
+                                runCatching {
+                                    mp.seekTo(0)
+                                    mp.start()
+                                }
+                            }
+                        }
+                        prepare()
+                        start()
+                    }
+                    mediaPlayer = player
+                    true
+                }.getOrDefault(false)
+            } else {
+                false
+            }
+        } else {
+            false
+        }
+
+        if (playedCustomVoice) return
+
         val playedRaw = runCatching {
             mediaPlayer?.release()
             val afd = context.resources.openRawResourceFd(ringtone.rawResId)
