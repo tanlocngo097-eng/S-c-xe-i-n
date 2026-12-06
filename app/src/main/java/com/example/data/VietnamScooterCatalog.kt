@@ -269,8 +269,8 @@ object VietnamScooterCatalog {
             batteryCapacityWh = 3500,
             voltageSpec = "Pin LFP 3.5 kWh",
             chemistry = BatteryChemistry.LFP,
-            defaultChargerWatts = 1000,
-            optionalFastChargerWatts = 400
+            defaultChargerWatts = 400,
+            optionalFastChargerWatts = 1000
         ),
         ElectricScooter(
             id = "vf_vento_neo",
@@ -307,8 +307,8 @@ object VietnamScooterCatalog {
             batteryCapacityWh = 3500,
             voltageSpec = "Pin LFP 3.5 kWh",
             chemistry = BatteryChemistry.LFP,
-            defaultChargerWatts = 1000,
-            optionalFastChargerWatts = 400
+            defaultChargerWatts = 400,
+            optionalFastChargerWatts = 1000
         ),
 
         // ==================== DAT BIKE ====================
@@ -319,8 +319,8 @@ object VietnamScooterCatalog {
             batteryCapacityWh = 6400,
             voltageSpec = "Pin LFP 6.4 kWh",
             chemistry = BatteryChemistry.LFP,
-            defaultChargerWatts = 1800,
-            optionalFastChargerWatts = 900
+            defaultChargerWatts = 900,
+            optionalFastChargerWatts = 1800
         ),
         ElectricScooter(
             id = "db_quantum_s2",
@@ -359,8 +359,8 @@ object VietnamScooterCatalog {
             batteryCapacityWh = 4900,
             voltageSpec = "Lithium 72V · 68Ah",
             chemistry = BatteryChemistry.LITHIUM_ION,
-            defaultChargerWatts = 1800,
-            optionalFastChargerWatts = 900
+            defaultChargerWatts = 900,
+            optionalFastChargerWatts = 1800
         ),
         ElectricScooter(
             id = "db_weaver_200",

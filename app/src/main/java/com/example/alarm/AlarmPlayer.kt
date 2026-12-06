@@ -42,14 +42,28 @@ object AlarmPlayer {
     fun startAlarm(
         context: Context,
         ringtone: AlarmRingtone = AlarmRingtone.DIGITAL_BEEP,
-        useCustomVoice: Boolean = false
+        useCustomVoice: Boolean = false,
+        silentMode: Boolean = false
     ) {
         val appContext = context.applicationContext
         stopPreview()
-        if (_isRinging.value && mediaPlayer?.isPlaying == true) return
+        if (_isRinging.value && (silentMode || mediaPlayer?.isPlaying == true)) return
 
         _isRinging.value = true
-        startSound(appContext, ringtone, useCustomVoice)
+        if (!silentMode) {
+            startSound(appContext, ringtone, useCustomVoice)
+        } else {
+            runCatching {
+                mediaPlayer?.let { player ->
+                    player.setOnCompletionListener(null)
+                    if (player.isPlaying) {
+                        player.stop()
+                    }
+                    player.release()
+                }
+            }
+            mediaPlayer = null
+        }
         startVibration(appContext)
     }
 
@@ -379,7 +393,8 @@ object AlarmPlayer {
     fun postAlarmNotification(
         context: Context,
         scooterName: String,
-        targetPercent: Int
+        targetPercent: Int,
+        silentMode: Boolean = false
     ) {
         val appContext = context.applicationContext
         ensureNotificationChannel(appContext)
@@ -404,7 +419,16 @@ object AlarmPlayer {
         )
 
         val title = appContext.getString(R.string.notif_alarm_title, scooterName, targetPercent)
-        val body = appContext.getString(R.string.notif_alarm_body)
+        val body = if (silentMode) {
+            appContext.getString(R.string.notif_alarm_body_silent)
+        } else {
+            appContext.getString(R.string.notif_alarm_body)
+        }
+        val stopLabel = if (silentMode) {
+            appContext.getString(R.string.notif_action_stop_silent)
+        } else {
+            appContext.getString(R.string.notif_action_stop)
+        }
 
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_ev_charge)
@@ -424,7 +448,7 @@ object AlarmPlayer {
             .setFullScreenIntent(openPendingIntent, true)
             .addAction(
                 0,
-                appContext.getString(R.string.notif_action_stop),
+                stopLabel,
                 stopPendingIntent
             )
             .build()

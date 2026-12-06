@@ -286,6 +286,7 @@ private fun MainAppShell(
                                 onSelectRingtone = viewModel::selectRingtone,
                                 onToggleRingtonePreview = viewModel::toggleRingtonePreview,
                                 onStopRingtonePreview = viewModel::stopRingtonePreview,
+                                onToggleSilentAlarmMode = viewModel::updateSilentAlarmMode,
                                 onSelectCustomVoice = viewModel::selectCustomVoiceAlarm,
                                 onStartVoiceRecording = viewModel::startVoiceRecording,
                                 onStopVoiceRecording = viewModel::stopAndSaveVoiceRecording,
@@ -305,6 +306,7 @@ private fun MainAppShell(
             AlarmRingingOverlay(
                 scooterName = uiState.timerScooterName.ifBlank { uiState.selectedScooter.name },
                 targetPercent = uiState.timerTargetPercent,
+                isSilentMode = uiState.silentAlarmMode,
                 onStopAlarm = viewModel::dismissAlarm
             )
         }

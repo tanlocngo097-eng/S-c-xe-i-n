@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PowerOff
+import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -45,6 +46,7 @@ import com.example.R
 fun AlarmRingingOverlay(
     scooterName: String,
     targetPercent: Int,
+    isSilentMode: Boolean = false,
     onStopAlarm: () -> Unit
 ) {
     val transition = rememberInfiniteTransition(label = "alarm_pulse")
@@ -99,7 +101,11 @@ fun AlarmRingingOverlay(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Filled.NotificationsActive,
+                            imageVector = if (isSilentMode) {
+                                Icons.Filled.Vibration
+                            } else {
+                                Icons.Filled.NotificationsActive
+                            },
                             contentDescription = stringResource(R.string.alarm_overlay_title, targetPercent),
                             tint = MaterialTheme.colorScheme.onError,
                             modifier = Modifier.size(48.dp)
@@ -127,7 +133,23 @@ fun AlarmRingingOverlay(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(40.dp))
+            if (isSilentMode) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.errorContainer
+                ) {
+                    Text(
+                        text = "Chế độ chỉ rung · Đã tắt nhạc chuông",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(36.dp))
 
             Button(
                 onClick = onStopAlarm,
@@ -147,7 +169,9 @@ fun AlarmRingingOverlay(
                     modifier = Modifier.padding(end = 10.dp)
                 )
                 Text(
-                    text = stringResource(R.string.alarm_stop_button),
+                    text = stringResource(
+                        if (isSilentMode) R.string.alarm_stop_silent_button else R.string.alarm_stop_button
+                    ),
                     style = MaterialTheme.typography.titleMedium
                 )
             }

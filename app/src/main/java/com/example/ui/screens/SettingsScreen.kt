@@ -35,10 +35,12 @@ import androidx.compose.material.icons.filled.ElectricScooter
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +59,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -104,6 +107,7 @@ fun SettingsScreen(
     onSelectRingtone: (AlarmRingtone) -> Unit,
     onToggleRingtonePreview: (AlarmRingtone) -> Unit,
     onStopRingtonePreview: () -> Unit,
+    onToggleSilentAlarmMode: (Boolean) -> Unit,
     onSelectCustomVoice: () -> Unit,
     onStartVoiceRecording: () -> Unit,
     onStopVoiceRecording: () -> Unit,
@@ -152,10 +156,11 @@ fun SettingsScreen(
         }
     }
 
-    val soundRowSubtitle = if (uiState.isCustomVoiceSelected && uiState.hasCustomVoiceRecording) {
-        "Giọng nói của bạn (${uiState.customVoiceDurationSeconds} giây) · Tự ghi âm nhắc rút sạc"
-    } else {
-        "${uiState.selectedRingtone.titleVi} · ${uiState.selectedRingtone.descVi}"
+    val soundRowSubtitle = when {
+        uiState.silentAlarmMode -> "Đang tắt nhạc chuông · Vẫn có thể chọn sẵn âm báo"
+        uiState.isCustomVoiceSelected && uiState.hasCustomVoiceRecording ->
+            "Giọng nói của bạn (${uiState.customVoiceDurationSeconds} giây) · Tự ghi âm nhắc rút sạc"
+        else -> "${uiState.selectedRingtone.titleVi} · ${uiState.selectedRingtone.descVi}"
     }
 
     Box(
@@ -256,7 +261,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Nhạc chuông & Giọng nói báo rút sạc
+            // 3. Âm thanh, Chế độ im lặng & Giọng nói báo rút sạc
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -269,17 +274,66 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        SettingsListRow(
-                            icon = if (uiState.isCustomVoiceSelected && uiState.hasCustomVoiceRecording) {
-                                Icons.Filled.Mic
-                            } else {
-                                Icons.Filled.MusicNote
-                            },
-                            title = stringResource(R.string.settings_ringtone_section),
-                            subtitle = soundRowSubtitle,
-                            testTag = "settings_ringtone_row",
-                            onClick = { showRingtoneSheet = true }
-                        )
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleSilentAlarmMode(!uiState.silentAlarmMode) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .testTag("settings_silent_alarm_row"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (uiState.silentAlarmMode) {
+                                        Icons.Filled.Vibration
+                                    } else {
+                                        Icons.Filled.NotificationsOff
+                                    },
+                                    contentDescription = null,
+                                    tint = if (uiState.silentAlarmMode) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.silent_alarm_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.silent_alarm_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = uiState.silentAlarmMode,
+                                    onCheckedChange = onToggleSilentAlarmMode,
+                                    modifier = Modifier.testTag("settings_silent_alarm_switch")
+                                )
+                            }
+
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+
+                            SettingsListRow(
+                                icon = if (uiState.isCustomVoiceSelected && uiState.hasCustomVoiceRecording) {
+                                    Icons.Filled.Mic
+                                } else {
+                                    Icons.Filled.MusicNote
+                                },
+                                title = stringResource(R.string.settings_ringtone_section),
+                                subtitle = soundRowSubtitle,
+                                testTag = "settings_ringtone_row",
+                                onClick = { showRingtoneSheet = true }
+                            )
+                        }
                     }
                 }
             }

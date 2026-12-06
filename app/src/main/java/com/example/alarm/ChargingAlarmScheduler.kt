@@ -14,13 +14,15 @@ object ChargingAlarmScheduler {
     const val EXTRA_SCOOTER_NAME = "extra_scooter_name"
     const val EXTRA_TARGET_PERCENT = "extra_target_percent"
     const val EXTRA_RINGTONE_ID = "extra_ringtone_id"
+    const val EXTRA_SILENT_MODE = "extra_silent_mode"
 
     fun scheduleAlarm(
         context: Context,
         triggerAtMillis: Long,
         scooterName: String,
         targetPercent: Int,
-        ringtoneId: String = AlarmRingtone.DIGITAL_BEEP.id
+        ringtoneId: String = AlarmRingtone.DIGITAL_BEEP.id,
+        silentMode: Boolean = false
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
 
@@ -28,6 +30,7 @@ object ChargingAlarmScheduler {
             putExtra(EXTRA_SCOOTER_NAME, scooterName)
             putExtra(EXTRA_TARGET_PERCENT, targetPercent)
             putExtra(EXTRA_RINGTONE_ID, ringtoneId)
+            putExtra(EXTRA_SILENT_MODE, silentMode)
         }
         val alarmPendingIntent = PendingIntent.getBroadcast(
             context,

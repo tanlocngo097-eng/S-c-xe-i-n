@@ -15,11 +15,22 @@ class ChargingAlarmReceiver : BroadcastReceiver() {
             ?: "Xe máy điện"
         val targetPercent = intent.getIntExtra(ChargingAlarmScheduler.EXTRA_TARGET_PERCENT, 80)
         val ringtoneId = intent.getStringExtra(ChargingAlarmScheduler.EXTRA_RINGTONE_ID)
+        val silentMode = intent.getBooleanExtra(ChargingAlarmScheduler.EXTRA_SILENT_MODE, false)
         val useCustomVoice = ringtoneId == AlarmRingtone.CUSTOM_VOICE_ID
         val ringtone = AlarmRingtone.fromId(ringtoneId)
 
-        AlarmPlayer.startAlarm(context, ringtone, useCustomVoice = useCustomVoice)
-        AlarmPlayer.postAlarmNotification(context, scooterName, targetPercent)
+        AlarmPlayer.startAlarm(
+            context = context,
+            ringtone = ringtone,
+            useCustomVoice = useCustomVoice,
+            silentMode = silentMode
+        )
+        AlarmPlayer.postAlarmNotification(
+            context = context,
+            scooterName = scooterName,
+            targetPercent = targetPercent,
+            silentMode = silentMode
+        )
 
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {

@@ -36,6 +36,12 @@ class ChargingEstimatorTest {
         assertTrue(scooters.count { it.isStudent16Plus } >= 40)
         assertTrue(scooters.count { it.isEbike } >= 25)
         assertTrue(scooters.all { it.batteryCapacityWh > 0 && it.defaultChargerWatts > 0 })
+        assertTrue(
+            scooters.all {
+                val fastWatts = it.optionalFastChargerWatts
+                fastWatts == null || fastWatts > it.defaultChargerWatts
+            }
+        )
     }
 
     @Test
@@ -52,6 +58,20 @@ class ChargingEstimatorTest {
         assertEquals(6300L, twentyPercent.totalSeconds)
         assertEquals("1 giờ 45 phút", ChargingEstimator.formatDurationVi(twentyPercent.totalSeconds))
         assertFalse(twentyPercent.includesTaperPhase)
+        assertFalse(twentyPercent.includesPreChargePhase)
+        assertEquals(0L, twentyPercent.preChargeExtraSeconds)
+
+        // Starting at 20% uses the exact same optimal-region formula with zero pre-charge overhead
+        val fromTwenty = ChargingEstimator.estimate(
+            capacityWh = evo200.batteryCapacityWh,
+            chargerWatts = evo200.defaultChargerWatts,
+            chemistry = evo200.chemistry,
+            startPercent = 20,
+            targetPercent = 40
+        )
+        assertEquals(6300L, fromTwenty.totalSeconds)
+        assertFalse(fromTwenty.includesPreChargePhase)
+        assertEquals(0L, fromTwenty.preChargeExtraSeconds)
 
         // Same 20% delta from 80% -> 100% keeps exact energy/power formula and flags BMS note
         val lastTwentyPercent = ChargingEstimator.estimate(
@@ -63,6 +83,59 @@ class ChargingEstimatorTest {
         )
         assertEquals(6300L, lastTwentyPercent.totalSeconds)
         assertTrue(lastTwentyPercent.includesTaperPhase)
+        assertFalse(lastTwentyPercent.includesPreChargePhase)
+    }
+
+    @Test
+    fun estimateAppliesRealisticBmsSlowdownBelowTwentyPercent() {
+        // Popular 2000Wh / 400W LFP scooter (~3.0 min per 1% in optimal zone)
+        val optimal20 = ChargingEstimator.estimate(
+            capacityWh = 2000,
+            chargerWatts = 400,
+            chemistry = BatteryChemistry.LFP,
+            startPercent = 20,
+            targetPercent = 40
+        )
+        val lowZeroTo20 = ChargingEstimator.estimate(
+            capacityWh = 2000,
+            chargerWatts = 400,
+            chemistry = BatteryChemistry.LFP,
+            startPercent = 0,
+            targetPercent = 20
+        )
+        val firstFivePercent = ChargingEstimator.estimate(
+            capacityWh = 2000,
+            chargerWatts = 400,
+            chemistry = BatteryChemistry.LFP,
+            startPercent = 0,
+            targetPercent = 5
+        )
+        assertEquals(3600L, optimal20.totalSeconds) // 60 min in 20%..40%
+        assertTrue(lowZeroTo20.includesPreChargePhase)
+        assertTrue(lowZeroTo20.preChargeExtraSeconds > 0L)
+        // Average slowdown across 0%..20% falls cleanly in ~1.3x - 2.0x range
+        val ratio = lowZeroTo20.totalSeconds.toDouble() / optimal20.totalSeconds.toDouble()
+        assertTrue(ratio in 1.35..1.85)
+        // First 5% (0%..5%) takes ~25-30 minutes (~1500-1800 seconds)
+        assertTrue(firstFivePercent.totalSeconds in 1500L..1850L)
+
+        // Lead-acid below 20% is 30%-50% slower due to sulfation & heating
+        val leadOptimal = ChargingEstimator.estimate(
+            capacityWh = 1200,
+            chargerWatts = 180,
+            chemistry = BatteryChemistry.LEAD_ACID,
+            startPercent = 20,
+            targetPercent = 40
+        )
+        val leadLow = ChargingEstimator.estimate(
+            capacityWh = 1200,
+            chargerWatts = 180,
+            chemistry = BatteryChemistry.LEAD_ACID,
+            startPercent = 0,
+            targetPercent = 20
+        )
+        val leadRatio = leadLow.totalSeconds.toDouble() / leadOptimal.totalSeconds.toDouble()
+        assertTrue(leadRatio in 1.30..1.50)
     }
 
     @Test

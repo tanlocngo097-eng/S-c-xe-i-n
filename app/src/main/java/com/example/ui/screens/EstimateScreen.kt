@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -32,6 +33,8 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ElectricScooter
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
@@ -133,13 +136,6 @@ fun EstimateScreen(
             }
 
             item {
-                HeroEstimateActionCard(
-                    uiState = uiState,
-                    onStartCountdownClick = onStartCountdownClick
-                )
-            }
-
-            item {
                 StreamlinedBatteryRangeCard(
                     startPercent = uiState.startPercent,
                     targetPercent = uiState.targetPercent,
@@ -151,11 +147,18 @@ fun EstimateScreen(
             }
 
             item {
+                HeroEstimateActionCard(
+                    uiState = uiState,
+                    onStartCountdownClick = onStartCountdownClick
+                )
+            }
+
+            item {
                 ChargingDetailsAndTipsCard(uiState = uiState)
             }
 
             item {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
             }
         }
     }
@@ -219,12 +222,13 @@ private fun BrandHeroBannerCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(142.dp)
+                .heightIn(min = 82.dp)
         ) {
             Crossfade(
                 targetState = style,
                 animationSpec = tween(durationMillis = 300),
-                label = "brand_banner_crossfade"
+                label = "brand_banner_crossfade",
+                modifier = Modifier.matchParentSize()
             ) { activeStyle ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     Image(
@@ -249,13 +253,17 @@ private fun BrandHeroBannerCard(
                 }
             }
 
-            Column(
+            Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = style.badgeBg
@@ -264,8 +272,8 @@ private fun BrandHeroBannerCard(
                             text = style.taglineVi,
                             style = MaterialTheme.typography.labelSmall,
                             color = style.badgeText,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
 
@@ -281,14 +289,6 @@ private fun BrandHeroBannerCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-
-                    Text(
-                        text = scooter.name,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.subtitleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
 
                 AnimatedVisibility(visible = hasActiveTimer) {
@@ -297,12 +297,14 @@ private fun BrandHeroBannerCard(
                         shape = RoundedCornerShape(50),
                         color = style.badgeBg,
                         contentColor = style.badgeText,
-                        modifier = Modifier.testTag("active_timer_banner")
+                        modifier = Modifier
+                            .padding(start = 10.dp)
+                            .testTag("active_timer_banner")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Timer,
@@ -310,7 +312,7 @@ private fun BrandHeroBannerCard(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "Đang đếm: ${ChargingEstimator.formatCountdownClock(remainingSeconds)}",
+                                text = ChargingEstimator.formatCountdownClock(remainingSeconds),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -374,7 +376,7 @@ private fun HeroEstimateActionCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -395,7 +397,7 @@ private fun HeroEstimateActionCard(
                         }
                     }
                     Text(
-                        text = String.format(Locale.US, "+%.2f kWh", estimate.energyDrawnKwh),
+                        text = "Ước tính ${ChargingEstimator.formatVnd(estimate.estimatedCostVnd)}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -426,8 +428,9 @@ private fun HeroEstimateActionCard(
                 )
             }
 
+            val preChargeHint = if (estimate.includesPreChargePhase) " (gồm kích dòng <20%)" else ""
             Text(
-                text = "Nạp +$deltaPct% · Chuông ${uiState.activeAlarmSoundTitleVi}",
+                text = "Nạp +$deltaPct%$preChargeHint · Báo bằng ${uiState.activeAlarmSoundTitleVi}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -443,6 +446,7 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
     val deltaPct = (uiState.targetPercent - uiState.startPercent).coerceAtLeast(0)
     val capWh = uiState.batteryHealth.effectiveCapacityWh
     val chemistry = uiState.selectedScooter.chemistry
+    var expanded by remember { mutableStateOf(false) }
 
     val careTips = remember(chemistry) {
         when (chemistry) {
@@ -465,179 +469,235 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
     }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("charging_details_bottom_section")
     ) {
-        // 1. Chi tiết quá trình sạc & Tiền điện
         Surface(
+            onClick = { expanded = !expanded },
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("toggle_details_button")
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Bolt,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                Icon(
+                    imageVector = Icons.Filled.Bolt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Chi tiết quá trình sạc",
+                        text = "Chi tiết sạc & Mẹo bền pin",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Tiền điện ước tính",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = ChargingEstimator.formatVnd(estimate.estimatedCostVnd),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.testTag("estimated_cost_value")
-                            )
-                            Text(
-                                text = "Đơn giá ~2.500 đ/kWh",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Điện năng tiêu thụ",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = String.format(Locale.US, "+%.2f kWh", estimate.energyDrawnKwh),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Gồm hao hụt bộ sạc",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                DetailInfoRow(
-                    label = "Công thức thời gian",
-                    value = "($deltaPct% × ${ChargingEstimator.formatNumber(capWh)} Wh) ÷ ${uiState.activeChargerWatts} W",
-                    modifier = Modifier.testTag("estimate_formula_text")
-                )
-                if (uiState.batteryHealth.degradationPercent > 0) {
-                    DetailInfoRow(
-                        label = "Hiệu chỉnh chai pin",
-                        value = "Còn ${uiState.batteryHealth.sohPercent}% (${ChargingEstimator.formatNumber(capWh)} Wh)"
-                    )
-                }
-                DetailInfoRow(
-                    label = "Nhạc chuông báo",
-                    value = uiState.activeAlarmSoundTitleVi
-                )
-
-                if (estimate.includesTaperPhase) {
                     Text(
-                        text = stringResource(R.string.taper_notice_body),
+                        text = String.format(
+                            Locale.US,
+                            "+%.2f kWh · Công thức tính & Khuyến nghị %s",
+                            estimate.energyDrawnKwh,
+                            chemistry.shortLabel
+                        ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                Icon(
+                    imageVector = if (expanded) {
+                        Icons.Filled.KeyboardArrowUp
+                    } else {
+                        Icons.Filled.KeyboardArrowDown
+                    },
+                    contentDescription = if (expanded) "Thu gọn chi tiết" else "Mở rộng chi tiết",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
-        // 2. Lời khuyên sạc đúng cách & hạn chế chai pin
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        AnimatedVisibility(visible = expanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Lightbulb,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "Lời khuyên sạc bền ${chemistry.shortLabel}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "Tiền điện ước tính",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = ChargingEstimator.formatVnd(estimate.estimatedCostVnd),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.testTag("estimated_cost_value")
+                                    )
+                                    Text(
+                                        text = "Đơn giá ~2.500 đ/kWh",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "Điện năng tiêu thụ",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = String.format(Locale.US, "+%.2f kWh", estimate.energyDrawnKwh),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "Gồm hao hụt bộ sạc",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        DetailInfoRow(
+                            label = "Công thức vùng tối ưu",
+                            value = "($deltaPct% × ${ChargingEstimator.formatNumber(capWh)} Wh) ÷ ${uiState.activeChargerWatts} W",
+                            modifier = Modifier.testTag("estimate_formula_text")
+                        )
+                        if (estimate.includesPreChargePhase) {
+                            DetailInfoRow(
+                                label = "Đệm kích dòng dưới 20%",
+                                value = "+${ChargingEstimator.formatDurationVi(estimate.preChargeExtraSeconds)}"
+                            )
+                        }
+                        if (uiState.batteryHealth.degradationPercent > 0) {
+                            DetailInfoRow(
+                                label = "Hiệu chỉnh chai pin",
+                                value = "Còn ${uiState.batteryHealth.sohPercent}% (${ChargingEstimator.formatNumber(capWh)} Wh)"
+                            )
+                        }
+                        DetailInfoRow(
+                            label = "Âm thanh báo",
+                            value = uiState.activeAlarmSoundTitleVi
+                        )
+
+                        if (estimate.includesPreChargePhase) {
+                            val lowSocNote = if (chemistry == BatteryChemistry.LEAD_ACID) {
+                                "Dưới 20% ắc quy chì có nội trở tăng & dễ sunfat hóa nên dòng nạp chậm hơn ~30%–50%. Từ 20% trở lên tính theo công thức chuẩn."
+                            } else {
+                                "Dưới 20% mạch BMS giảm dòng để kích áp và ổn định nhiệt cell pin (chậm hơn ~1,3–2 lần, nhất là dưới 5%–10%). Từ 20% trở lên giữ nguyên công thức tối ưu."
+                            }
+                            Text(
+                                text = lowSocNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (estimate.includesTaperPhase) {
+                            Text(
+                                text = stringResource(R.string.taper_notice_body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
 
-                Text(
-                    text = stringResource(chemistry.tipStringRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Medium
-                )
-
-                careTips.forEach { tip ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Top
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .size(16.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lightbulb,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Lời khuyên sạc bền ${chemistry.shortLabel}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
                         Text(
-                            text = tip,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = stringResource(chemistry.tipStringRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium
                         )
+
+                        careTips.forEach { tip ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .padding(top = 2.dp)
+                                        .size(16.dp)
+                                )
+                                Text(
+                                    text = tip,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -993,7 +1053,7 @@ private fun CompactPercentSliderRow(
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 IconButton(
-                    onClick = { onPercentChange((percent - 5).coerceAtLeast(minVal)) },
+                    onClick = { onPercentChange((percent - 1).coerceAtLeast(minVal)) },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("${testTagPrefix}_minus")
@@ -1023,7 +1083,7 @@ private fun CompactPercentSliderRow(
                 }
 
                 IconButton(
-                    onClick = { onPercentChange((percent + 5).coerceAtMost(maxVal)) },
+                    onClick = { onPercentChange((percent + 1).coerceAtMost(maxVal)) },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("${testTagPrefix}_plus")

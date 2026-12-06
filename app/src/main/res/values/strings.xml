@@ -62,12 +62,15 @@
     <string name="alarm_overlay_title">Đã đạt %1$d%% pin!</string>
     <string name="alarm_overlay_subtitle">Đã đến thời điểm rút sạc hợp lý cho %1$s để bảo vệ pin và an toàn điện.</string>
     <string name="alarm_stop_button">Tắt chuông &amp; Rút sạc</string>
+    <string name="alarm_stop_silent_button">Tắt rung &amp; Rút sạc</string>
 
     <string name="notif_channel_name">Báo rút sạc xe điện</string>
     <string name="notif_channel_desc">Thông báo và chuông báo khi xe máy điện sạc đạt mức pin mong muốn</string>
     <string name="notif_alarm_title">Đã sạc xong %1$s (%2$d%%)</string>
     <string name="notif_alarm_body">Đã đến giờ rút sạc hợp lý. Nhấn để tắt chuông báo.</string>
+    <string name="notif_alarm_body_silent">Đã đến giờ rút sạc hợp lý (Chế độ im lặng · Đang rung).</string>
     <string name="notif_action_stop">Tắt chuông</string>
+    <string name="notif_action_stop_silent">Đã hiểu</string>
 
     <string name="battery_tip_lfp">Pin LFP chịu sạc đầy 100% tốt hơn, nhưng rút ở 80–90% hằng ngày vẫn tối ưu nhiệt độ bộ sạc.</string>
     <string name="battery_tip_lithium">Pin Lithium-ion bền nhất khi duy trì trong khoảng 20% – 85%, hạn chế cắm sạc qua đêm.</string>
@@ -94,6 +97,8 @@
     <string name="ringtone_stop_preview">Dừng</string>
     <string name="ringtone_selected">Đang chọn</string>
     <string name="voice_alarm_title">Giọng nói của bạn</string>
+    <string name="silent_alarm_title">Tắt nhạc chuông thông báo</string>
+    <string name="silent_alarm_subtitle">Khi sạc xong chỉ hiện thông báo và rung, không phát nhạc chuông</string>
     <string name="logout_action">Đăng xuất</string>
     <string name="logout_subtitle">Quay về màn hình thiết lập để đổi người dùng hoặc xe mới</string>
 </resources>

@@ -30,6 +30,7 @@ data class PersistedAppState(
     val chargingHabit: ChargingHabit = ChargingHabit.FULL_100,
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
     val selectedRingtoneId: String = AlarmRingtone.DIGITAL_BEEP.id,
+    val silentAlarmMode: Boolean = false,
     val selectedScooterId: String = VietnamScooterCatalog.defaultScooter.id,
     val selectedBatteryPackId: String = "main",
     val customChargerWatts: Int = 0, // 0 means use scooter default
@@ -55,6 +56,7 @@ class PreferencesRepository(private val context: Context) {
         val CHARGING_HABIT = stringPreferencesKey("charging_habit")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SELECTED_RINGTONE_ID = stringPreferencesKey("selected_ringtone_id")
+        val SILENT_ALARM_MODE = booleanPreferencesKey("silent_alarm_mode")
 
         val SELECTED_SCOOTER_ID = stringPreferencesKey("selected_scooter_id")
         val SELECTED_BATTERY_PACK_ID = stringPreferencesKey("selected_battery_pack_id")
@@ -83,6 +85,7 @@ class PreferencesRepository(private val context: Context) {
             chargingHabit = ChargingHabit.fromId(prefs[Keys.CHARGING_HABIT]),
             themeMode = AppThemeMode.fromId(prefs[Keys.THEME_MODE]),
             selectedRingtoneId = prefs[Keys.SELECTED_RINGTONE_ID] ?: AlarmRingtone.DIGITAL_BEEP.id,
+            silentAlarmMode = prefs[Keys.SILENT_ALARM_MODE] ?: false,
             selectedScooterId = prefs[Keys.SELECTED_SCOOTER_ID] ?: VietnamScooterCatalog.defaultScooter.id,
             selectedBatteryPackId = prefs[Keys.SELECTED_BATTERY_PACK_ID] ?: "main",
             customChargerWatts = prefs[Keys.CUSTOM_CHARGER_WATTS] ?: 0,
@@ -141,6 +144,12 @@ class PreferencesRepository(private val context: Context) {
     suspend fun updateRingtone(ringtoneId: String) {
         context.dataStore.edit { prefs ->
             prefs[Keys.SELECTED_RINGTONE_ID] = ringtoneId
+        }
+    }
+
+    suspend fun updateSilentAlarmMode(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SILENT_ALARM_MODE] = enabled
         }
     }
 

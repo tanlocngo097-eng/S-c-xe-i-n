@@ -22,12 +22,15 @@ data class ChargingEstimate(
     val energyDrawnKwh: Double,
     val estimatedCostVnd: Int,
     val includesTaperPhase: Boolean,
-    val taperSeconds: Long
+    val taperSeconds: Long,
+    val includesPreChargePhase: Boolean = false,
+    val preChargeExtraSeconds: Long = 0L
 )
 
 object ChargingEstimator {
 
     private const val ELECTRICITY_RATE_VND_PER_KWH = 2500.0
+    private const val PRE_CHARGE_THRESHOLD_PERCENT = 20
 
     /**
      * Two-component Electrochemical Battery Degradation Model (Calendar + Cycle Aging),
@@ -74,6 +77,40 @@ object ChargingEstimator {
         )
     }
 
+    /**
+     * Hệ số làm chậm do BMS kích dòng (Pre-charge) & ổn định nhiệt khi pin dưới 20%:
+     * - Dưới 5%: kích dòng nhỏ nhất (~1.9x - 2.1x thời gian với Lithium/LFP)
+     * - 5% - 10%: nâng áp dần (~1.65x - 1.75x)
+     * - 10% - 15%: ổn định nhiệt & cân bằng áp cell (~1.40x - 1.45x)
+     * - 15% - 20%: mở dần dòng sạc tối đa (~1.20x - 1.25x)
+     * - Ắc quy chì: sunfat hóa & nóng bình dưới 20% làm chậm ~30%-50%
+     * - Từ 20% trở lên: giữ nguyên công thức tiêu chuẩn (1.0x)
+     */
+    private fun lowBatterySlowdownFactor(
+        percentSlot: Int,
+        chargerWatts: Int,
+        chemistry: BatteryChemistry
+    ): Double {
+        if (percentSlot >= PRE_CHARGE_THRESHOLD_PERCENT) return 1.0
+
+        if (chemistry == BatteryChemistry.LEAD_ACID) {
+            return when {
+                percentSlot < 5 -> 1.50
+                percentSlot < 10 -> 1.45
+                percentSlot < 15 -> 1.35
+                else -> 1.25
+            }
+        }
+
+        val isFastCharger = chargerWatts >= 900
+        return when {
+            percentSlot < 5 -> if (isFastCharger) 2.10 else 1.90
+            percentSlot < 10 -> if (isFastCharger) 1.75 else 1.65
+            percentSlot < 15 -> if (isFastCharger) 1.45 else 1.40
+            else -> if (isFastCharger) 1.25 else 1.20
+        }
+    }
+
     fun estimate(
         capacityWh: Int,
         chargerWatts: Int,
@@ -87,7 +124,9 @@ object ChargingEstimator {
                 energyDrawnKwh = 0.0,
                 estimatedCostVnd = 0,
                 includesTaperPhase = false,
-                taperSeconds = 0L
+                taperSeconds = 0L,
+                includesPreChargePhase = false,
+                preChargeExtraSeconds = 0L
             )
         }
 
@@ -95,10 +134,25 @@ object ChargingEstimator {
         val clampedTarget = targetPercent.coerceIn(clampedStart + 1, 100)
         val deltaPercent = clampedTarget - clampedStart
 
-        // Thời gian (giờ) = (Phần trăm nạp thêm × Dung lượng pin hiệu dụng Wh) / Công suất bộ sạc (W)
+        // Công thức gốc vùng tối ưu (>= 20%): Thời gian (giờ) = (Phần trăm nạp × Dung lượng Wh) ÷ Công suất (W)
         val addedBatteryWh = (deltaPercent / 100.0) * capacityWh
-        val totalHours = addedBatteryWh / chargerWatts.toDouble()
-        val totalSeconds = (totalHours * 3600.0).roundToLong().coerceAtLeast(60L)
+        val baseTotalSeconds = (addedBatteryWh / chargerWatts.toDouble()) * 3600.0
+
+        val weightedTotalSeconds = if (clampedStart >= PRE_CHARGE_THRESHOLD_PERCENT) {
+            baseTotalSeconds
+        } else {
+            val baseSecPerPercent = ((0.01 * capacityWh) / chargerWatts.toDouble()) * 3600.0
+            var accumulated = 0.0
+            for (p in clampedStart until clampedTarget) {
+                accumulated += baseSecPerPercent * lowBatterySlowdownFactor(p, chargerWatts, chemistry)
+            }
+            accumulated
+        }
+
+        val totalSeconds = weightedTotalSeconds.roundToLong().coerceAtLeast(60L)
+        val extraPreChargeSeconds = (weightedTotalSeconds - baseTotalSeconds)
+            .roundToLong()
+            .coerceAtLeast(0L)
 
         val batteryEnergyStoredKwh = addedBatteryWh / 1000.0
         val gridEnergyKwh = batteryEnergyStoredKwh / chemistry.chargingEfficiency
@@ -109,7 +163,9 @@ object ChargingEstimator {
             energyDrawnKwh = gridEnergyKwh,
             estimatedCostVnd = estimatedCost,
             includesTaperPhase = clampedTarget > 80,
-            taperSeconds = 0L
+            taperSeconds = 0L,
+            includesPreChargePhase = clampedStart < PRE_CHARGE_THRESHOLD_PERCENT && extraPreChargeSeconds > 0L,
+            preChargeExtraSeconds = extraPreChargeSeconds
         )
     }
 
