@@ -1,37 +1,18 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-@OptIn(ExperimentalTextApi::class)
-val InterFontFamily = FontFamily(
-    Font(
-        resId = R.font.inter,
-        weight = FontWeight.Normal,
-        variationSettings = FontVariation.Settings(FontVariation.weight(400))
-    ),
-    Font(
-        resId = R.font.inter,
-        weight = FontWeight.Medium,
-        variationSettings = FontVariation.Settings(FontVariation.weight(500))
-    ),
-    Font(
-        resId = R.font.inter,
-        weight = FontWeight.SemiBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(600))
-    ),
-    Font(
-        resId = R.font.inter,
-        weight = FontWeight.Bold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(700))
-    )
+val BeVietnamProFontFamily = FontFamily(
+    Font(resId = R.font.be_vietnam_pro, weight = FontWeight.Normal),
+    Font(resId = R.font.be_vietnam_pro_medium, weight = FontWeight.Medium),
+    Font(resId = R.font.be_vietnam_pro_semibold, weight = FontWeight.SemiBold),
+    Font(resId = R.font.be_vietnam_pro_bold, weight = FontWeight.Bold)
 )
 
 val JetBrainsMono = FontFamily(
@@ -50,97 +31,96 @@ val Typography = Typography(
         fontFeatureSettings = "tnum"
     ),
     displayMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.5).sp,
-        fontFeatureSettings = "tnum"
-    ),
-    displaySmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
+        lineHeight = 40.sp,
         letterSpacing = (-0.25).sp,
         fontFeatureSettings = "tnum"
     ),
+    displaySmall = TextStyle(
+        fontFamily = BeVietnamProFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.15).sp,
+        fontFeatureSettings = "tnum"
+    ),
     headlineLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 19.sp,
-        lineHeight = 25.sp,
+        lineHeight = 34.sp,
         letterSpacing = (-0.1).sp
     ),
+    headlineMedium = TextStyle(
+        fontFamily = BeVietnamProFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 22.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.1).sp
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = BeVietnamProFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        lineHeight = 27.sp
+    ),
     titleLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
-        lineHeight = 24.sp,
+        lineHeight = 25.sp,
         fontFeatureSettings = "tnum"
     ),
     titleMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
-        lineHeight = 21.sp,
+        lineHeight = 22.sp,
         fontFeatureSettings = "tnum"
     ),
     titleSmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         fontFeatureSettings = "tnum"
     ),
     bodyLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 22.sp
+        lineHeight = 23.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 20.sp
+        lineHeight = 21.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
-        lineHeight = 17.sp
+        lineHeight = 18.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
         fontFeatureSettings = "tnum"
     ),
     labelMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         fontFeatureSettings = "tnum"
     ),
     labelSmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = BeVietnamProFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 15.sp,

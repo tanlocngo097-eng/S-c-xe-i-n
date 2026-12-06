@@ -23,6 +23,7 @@ enum class TimerPhase {
 }
 
 data class PersistedAppState(
+    val tutorialCompleted: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val userName: String = "",
     val batteryAgeYears: Float = 0f,
@@ -49,6 +50,7 @@ data class PersistedAppState(
 class PreferencesRepository(private val context: Context) {
 
     private object Keys {
+        val TUTORIAL_COMPLETED = booleanPreferencesKey("tutorial_completed")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val USER_NAME = stringPreferencesKey("user_name")
         val BATTERY_AGE_YEARS = floatPreferencesKey("battery_age_years")
@@ -78,6 +80,7 @@ class PreferencesRepository(private val context: Context) {
         val phaseName = prefs[Keys.TIMER_PHASE] ?: TimerPhase.IDLE.name
         val phase = runCatching { TimerPhase.valueOf(phaseName) }.getOrDefault(TimerPhase.IDLE)
         PersistedAppState(
+            tutorialCompleted = prefs[Keys.TUTORIAL_COMPLETED] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             userName = prefs[Keys.USER_NAME].orEmpty(),
             batteryAgeYears = prefs[Keys.BATTERY_AGE_YEARS] ?: 0f,
@@ -102,6 +105,12 @@ class PreferencesRepository(private val context: Context) {
         )
     }
 
+    suspend fun completeTutorial() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.TUTORIAL_COMPLETED] = true
+        }
+    }
+
     suspend fun completeOnboarding(
         userName: String,
         scooterId: String,
@@ -110,6 +119,7 @@ class PreferencesRepository(private val context: Context) {
         chargingHabit: ChargingHabit
     ) {
         context.dataStore.edit { prefs ->
+            prefs[Keys.TUTORIAL_COMPLETED] = true
             prefs[Keys.ONBOARDING_COMPLETED] = true
             prefs[Keys.USER_NAME] = userName.trim()
             prefs[Keys.SELECTED_SCOOTER_ID] = scooterId
@@ -234,6 +244,7 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun logout() {
         context.dataStore.edit { prefs ->
+            prefs[Keys.TUTORIAL_COMPLETED] = false
             prefs[Keys.ONBOARDING_COMPLETED] = false
             prefs[Keys.USER_NAME] = ""
             prefs[Keys.BATTERY_AGE_YEARS] = 0f

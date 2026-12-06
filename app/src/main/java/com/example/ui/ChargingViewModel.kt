@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 
 data class ChargingUiState(
     val isLoaded: Boolean = false,
+    val tutorialCompleted: Boolean = false,
     val onboardingCompleted: Boolean = true,
     val userName: String = "",
     val batteryAgeYears: Float = 0f,
@@ -278,6 +279,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
 
         return ChargingUiState(
             isLoaded = true,
+            tutorialCompleted = persisted.tutorialCompleted,
             onboardingCompleted = persisted.onboardingCompleted,
             userName = persisted.userName,
             batteryAgeYears = persisted.batteryAgeYears,
@@ -316,6 +318,12 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             searchQuery = query,
             selectedBrandFilter = brandFilter
         )
+    }
+
+    fun completeTutorial() {
+        viewModelScope.launch {
+            repository.completeTutorial()
+        }
     }
 
     fun completeOnboarding(

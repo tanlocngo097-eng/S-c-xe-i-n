@@ -101,4 +101,12 @@
     <string name="silent_alarm_subtitle">Khi sạc xong chỉ hiện thông báo và rung, không phát nhạc chuông</string>
     <string name="logout_action">Đăng xuất</string>
     <string name="logout_subtitle">Quay về màn hình thiết lập để đổi người dùng hoặc xe mới</string>
+
+    <string name="splash_tagline">Tính thời gian sạc &amp; hẹn giờ thông minh</string>
+    <string name="splash_logo_desc">Logo ứng dụng Sạc Xe Điện</string>
+
+    <string name="tutorial_header_badge">Hướng dẫn sử dụng</string>
+    <string name="tutorial_swipe_hint">Lướt sang phải để xem tiếp</string>
+    <string name="tutorial_next_step">Tiếp</string>
+    <string name="tutorial_done_button">Đã rõ</string>
 </resources>

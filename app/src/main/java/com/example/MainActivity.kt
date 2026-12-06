@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,9 +39,11 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,8 +68,11 @@ import com.example.ui.screens.CatalogScreen
 import com.example.ui.screens.EstimateScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.TimerScreen
+import com.example.ui.screens.TutorialGuideScreen
 import com.example.ui.theme.SacXeDienTheme
+import kotlinx.coroutines.delay
 
 const val ROUTE_ESTIMATE = "estimate"
 const val ROUTE_CATALOG = "catalog"
@@ -123,26 +130,53 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class AppRootStage {
+    SPLASH,
+    TUTORIAL,
+    ONBOARDING,
+    MAIN
+}
+
 @Composable
 fun SacXeDienApp(
     viewModel: ChargingViewModel,
     uiState: ChargingUiState
 ) {
-    if (!uiState.isLoaded) {
-        Box(modifier = Modifier.fillMaxSize())
-        return
+    var minSplashElapsed by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (!minSplashElapsed) {
+            delay(3000L)
+            minSplashElapsed = true
+        }
     }
 
-    if (!uiState.onboardingCompleted) {
-        OnboardingScreen(
-            scooters = uiState.allScooters,
-            initialScooter = uiState.selectedScooter,
-            onComplete = viewModel::completeOnboarding
-        )
-        return
+    val stage = when {
+        !uiState.isLoaded -> AppRootStage.SPLASH
+        !minSplashElapsed && !uiState.isAlarmRinging -> AppRootStage.SPLASH
+        !uiState.onboardingCompleted && !uiState.tutorialCompleted -> AppRootStage.TUTORIAL
+        !uiState.onboardingCompleted -> AppRootStage.ONBOARDING
+        else -> AppRootStage.MAIN
     }
 
-    MainAppShell(viewModel = viewModel, uiState = uiState)
+    Crossfade(
+        targetState = stage,
+        animationSpec = tween(durationMillis = 280),
+        label = "app_root_transition"
+    ) { currentStage ->
+        when (currentStage) {
+            AppRootStage.SPLASH -> SplashScreen()
+            AppRootStage.TUTORIAL -> TutorialGuideScreen(
+                onFinishGuide = viewModel::completeTutorial
+            )
+            AppRootStage.ONBOARDING -> OnboardingScreen(
+                scooters = uiState.allScooters,
+                initialScooter = uiState.selectedScooter,
+                onComplete = viewModel::completeOnboarding
+            )
+            AppRootStage.MAIN -> MainAppShell(viewModel = viewModel, uiState = uiState)
+        }
+    }
 }
 
 @Composable
