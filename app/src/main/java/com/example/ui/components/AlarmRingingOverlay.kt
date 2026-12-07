@@ -40,7 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.example.ui.i18n.appStrings
 
 @Composable
 fun AlarmRingingOverlay(
@@ -49,6 +49,7 @@ fun AlarmRingingOverlay(
     isSilentMode: Boolean = false,
     onStopAlarm: () -> Unit
 ) {
+    val s = appStrings
     val transition = rememberInfiniteTransition(label = "alarm_pulse")
     val pulseScale by transition.animateFloat(
         initialValue = 0.94f,
@@ -106,7 +107,7 @@ fun AlarmRingingOverlay(
                             } else {
                                 Icons.Filled.NotificationsActive
                             },
-                            contentDescription = stringResource(R.string.alarm_overlay_title, targetPercent),
+                            contentDescription = s.alarmOverlayTitle(targetPercent),
                             tint = MaterialTheme.colorScheme.onError,
                             modifier = Modifier.size(48.dp)
                         )
@@ -117,7 +118,7 @@ fun AlarmRingingOverlay(
             Spacer(modifier = Modifier.height(28.dp))
 
             Text(
-                text = stringResource(R.string.alarm_overlay_title, targetPercent),
+                text = s.alarmOverlayTitle(targetPercent),
                 style = MaterialTheme.typography.displayMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
@@ -127,7 +128,7 @@ fun AlarmRingingOverlay(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = stringResource(R.string.alarm_overlay_subtitle, scooterName),
+                text = s.alarmOverlaySubtitle(scooterName),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -140,7 +141,7 @@ fun AlarmRingingOverlay(
                     color = MaterialTheme.colorScheme.errorContainer
                 ) {
                     Text(
-                        text = "Chế độ chỉ rung · Đã tắt nhạc chuông",
+                        text = s.alarmSilentBadge,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         fontWeight = FontWeight.SemiBold,
@@ -169,9 +170,7 @@ fun AlarmRingingOverlay(
                     modifier = Modifier.padding(end = 10.dp)
                 )
                 Text(
-                    text = stringResource(
-                        if (isSilentMode) R.string.alarm_stop_silent_button else R.string.alarm_stop_button
-                    ),
+                    text = if (isSilentMode) s.alarmStopSilentButton else s.alarmStopButton,
                     style = MaterialTheme.typography.titleMedium
                 )
             }

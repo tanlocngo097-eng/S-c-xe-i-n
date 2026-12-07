@@ -49,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,8 +63,11 @@ import com.example.data.TimerPhase
 import com.example.ui.ChargingUiState
 import com.example.ui.ChargingViewModel
 import com.example.ui.components.AlarmRingingOverlay
+import com.example.ui.i18n.AppStrings
+import com.example.ui.i18n.appStrings
 import com.example.ui.screens.CatalogScreen
 import com.example.ui.screens.EstimateScreen
+import com.example.ui.screens.LanguageSelectionScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
@@ -81,7 +83,7 @@ const val ROUTE_SETTINGS = "settings"
 
 private data class NavDestination(
     val route: String,
-    val labelRes: Int,
+    val labelSelector: (AppStrings) -> String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val testTag: String
@@ -90,21 +92,21 @@ private data class NavDestination(
 private val appDestinations = listOf(
     NavDestination(
         route = ROUTE_ESTIMATE,
-        labelRes = R.string.nav_estimate,
+        labelSelector = { it.navEstimate },
         selectedIcon = Icons.Filled.BatteryChargingFull,
         unselectedIcon = Icons.Outlined.BatteryChargingFull,
         testTag = "nav_estimate"
     ),
     NavDestination(
         route = ROUTE_TIMER,
-        labelRes = R.string.nav_timer,
+        labelSelector = { it.navTimer },
         selectedIcon = Icons.Filled.Timer,
         unselectedIcon = Icons.Outlined.Timer,
         testTag = "nav_timer"
     ),
     NavDestination(
         route = ROUTE_SETTINGS,
-        labelRes = R.string.nav_settings,
+        labelSelector = { it.navSettings },
         selectedIcon = Icons.Filled.Settings,
         unselectedIcon = Icons.Outlined.Settings,
         testTag = "nav_settings"
@@ -123,7 +125,12 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.DARK -> true
                 AppThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
-            SacXeDienTheme(darkTheme = isDark) {
+            SacXeDienTheme(
+                darkTheme = isDark,
+                language = uiState.language,
+                fontChoice = uiState.fontChoice,
+                fontScale = uiState.fontScale
+            ) {
                 SacXeDienApp(viewModel = viewModel, uiState = uiState)
             }
         }
@@ -132,6 +139,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class AppRootStage {
     SPLASH,
+    LANGUAGE,
     TUTORIAL,
     ONBOARDING,
     MAIN
@@ -154,6 +162,7 @@ fun SacXeDienApp(
     val stage = when {
         !uiState.isLoaded -> AppRootStage.SPLASH
         !minSplashElapsed && !uiState.isAlarmRinging -> AppRootStage.SPLASH
+        !uiState.onboardingCompleted && !uiState.languageSelected -> AppRootStage.LANGUAGE
         !uiState.onboardingCompleted && !uiState.tutorialCompleted -> AppRootStage.TUTORIAL
         !uiState.onboardingCompleted -> AppRootStage.ONBOARDING
         else -> AppRootStage.MAIN
@@ -166,6 +175,11 @@ fun SacXeDienApp(
     ) { currentStage ->
         when (currentStage) {
             AppRootStage.SPLASH -> SplashScreen()
+            AppRootStage.LANGUAGE -> LanguageSelectionScreen(
+                selectedLanguage = uiState.language,
+                onSelectPreviewLanguage = viewModel::updateLanguage,
+                onConfirmLanguage = viewModel::selectInitialLanguage
+            )
             AppRootStage.TUTORIAL -> TutorialGuideScreen(
                 onFinishGuide = viewModel::completeTutorial
             )
@@ -316,6 +330,9 @@ private fun MainAppShell(
                                 uiState = uiState,
                                 onUpdateProfile = viewModel::updateUserProfile,
                                 onSelectThemeMode = viewModel::updateThemeMode,
+                                onSelectLanguage = viewModel::updateLanguage,
+                                onSelectFontChoice = viewModel::updateFontChoice,
+                                onUpdateFontScale = viewModel::updateFontScale,
                                 onChangeScooterClick = { navController.navigate(ROUTE_CATALOG) },
                                 onSelectRingtone = viewModel::selectRingtone,
                                 onToggleRingtonePreview = viewModel::toggleRingtonePreview,
@@ -353,10 +370,12 @@ private fun BottomNavBar(
     uiState: ChargingUiState,
     onNavigate: (String) -> Unit
 ) {
+    val s = appStrings
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         appDestinations.forEach { dest ->
+            val label = dest.labelSelector(s)
             val selected = currentRoute == dest.route
             val showActiveDot = dest.route == ROUTE_TIMER &&
                 (uiState.timerPhase == TimerPhase.RUNNING || uiState.timerPhase == TimerPhase.PAUSED)
@@ -374,11 +393,11 @@ private fun BottomNavBar(
                     ) {
                         Icon(
                             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                            contentDescription = stringResource(dest.labelRes)
+                            contentDescription = label
                         )
                     }
                 },
-                label = { Text(stringResource(dest.labelRes)) },
+                label = { Text(label) },
                 modifier = Modifier.testTag(dest.testTag)
             )
         }
@@ -391,10 +410,12 @@ private fun SideNavRail(
     uiState: ChargingUiState,
     onNavigate: (String) -> Unit
 ) {
+    val s = appStrings
     NavigationRail(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         appDestinations.forEach { dest ->
+            val label = dest.labelSelector(s)
             val selected = currentRoute == dest.route
             val showActiveDot = dest.route == ROUTE_TIMER &&
                 (uiState.timerPhase == TimerPhase.RUNNING || uiState.timerPhase == TimerPhase.PAUSED)
@@ -412,11 +433,11 @@ private fun SideNavRail(
                     ) {
                         Icon(
                             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                            contentDescription = stringResource(dest.labelRes)
+                            contentDescription = label
                         )
                     }
                 },
-                label = { Text(stringResource(dest.labelRes)) },
+                label = { Text(label) },
                 modifier = Modifier.testTag(dest.testTag)
             )
         }

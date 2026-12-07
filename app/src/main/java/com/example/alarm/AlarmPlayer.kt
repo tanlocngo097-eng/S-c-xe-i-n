@@ -16,6 +16,8 @@ import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.AlarmRingtone
+import com.example.data.AppLanguage
+import com.example.ui.i18n.stringsFor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -303,20 +305,22 @@ object AlarmPlayer {
         return androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    fun ensureNotificationChannel(context: Context) {
+    fun ensureNotificationChannel(context: Context, language: AppLanguage = AppLanguage.VI) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager =
                 context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                     ?: return
+            val s = stringsFor(language)
             runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
 
-            if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            val existingAlarmChannel = manager.getNotificationChannel(CHANNEL_ID)
+            if (existingAlarmChannel == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    context.getString(R.string.notif_channel_name),
+                    s.notifChannelName,
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = context.getString(R.string.notif_channel_desc)
+                    description = s.notifChannelDesc
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                     enableLights(true)
                     enableVibration(true)
@@ -324,19 +328,28 @@ object AlarmPlayer {
                     setSound(null, null)
                 }
                 manager.createNotificationChannel(channel)
+            } else {
+                existingAlarmChannel.name = s.notifChannelName
+                existingAlarmChannel.description = s.notifChannelDesc
+                manager.createNotificationChannel(existingAlarmChannel)
             }
 
-            if (manager.getNotificationChannel(ONGOING_CHANNEL_ID) == null) {
+            val existingOngoingChannel = manager.getNotificationChannel(ONGOING_CHANNEL_ID)
+            if (existingOngoingChannel == null) {
                 val ongoingChannel = NotificationChannel(
                     ONGOING_CHANNEL_ID,
-                    "Tiến trình đếm ngược sạc",
+                    s.notifOngoingChannelName,
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Hiển thị thời gian dự kiến rút sạc trên thanh thông báo"
+                    description = s.notifOngoingChannelDesc
                     setSound(null, null)
                     enableVibration(false)
                 }
                 manager.createNotificationChannel(ongoingChannel)
+            } else {
+                existingOngoingChannel.name = s.notifOngoingChannelName
+                existingOngoingChannel.description = s.notifOngoingChannelDesc
+                manager.createNotificationChannel(existingOngoingChannel)
             }
         }
     }
@@ -346,11 +359,13 @@ object AlarmPlayer {
         scooterName: String,
         startPercent: Int,
         targetPercent: Int,
-        finishClock: String
+        finishClock: String,
+        language: AppLanguage = AppLanguage.VI
     ) {
         val appContext = context.applicationContext
         if (!areNotificationsPermitted(appContext)) return
-        ensureNotificationChannel(appContext)
+        ensureNotificationChannel(appContext, language)
+        val s = stringsFor(language)
 
         val openAppIntent = Intent(appContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -365,8 +380,8 @@ object AlarmPlayer {
         val notification = NotificationCompat.Builder(appContext, ONGOING_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_ev_charge)
             .setColor(0xFF009160.toInt())
-            .setContentTitle("Đang sạc $scooterName ($startPercent% → $targetPercent%)")
-            .setContentText("Dự kiến rút sạc lúc $finishClock")
+            .setContentTitle(s.notifOngoingTitle(scooterName, startPercent, targetPercent))
+            .setContentText(s.notifOngoingText(finishClock))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -394,11 +409,13 @@ object AlarmPlayer {
         context: Context,
         scooterName: String,
         targetPercent: Int,
-        silentMode: Boolean = false
+        silentMode: Boolean = false,
+        language: AppLanguage = AppLanguage.VI
     ) {
         val appContext = context.applicationContext
-        ensureNotificationChannel(appContext)
+        ensureNotificationChannel(appContext, language)
         cancelOngoingChargingNotification(appContext)
+        val s = stringsFor(language)
 
         val openAppIntent = Intent(appContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -418,17 +435,9 @@ object AlarmPlayer {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = appContext.getString(R.string.notif_alarm_title, scooterName, targetPercent)
-        val body = if (silentMode) {
-            appContext.getString(R.string.notif_alarm_body_silent)
-        } else {
-            appContext.getString(R.string.notif_alarm_body)
-        }
-        val stopLabel = if (silentMode) {
-            appContext.getString(R.string.notif_action_stop_silent)
-        } else {
-            appContext.getString(R.string.notif_action_stop)
-        }
+        val title = s.notifAlarmTitle(scooterName, targetPercent)
+        val body = if (silentMode) s.notifAlarmBodySilent else s.notifAlarmBody
+        val stopLabel = if (silentMode) s.notifActionStopSilent else s.notifActionStop
 
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_ev_charge)

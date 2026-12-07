@@ -62,17 +62,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.example.R
 import com.example.alarm.AlarmPlayer
 import com.example.data.ChargingEstimator
 import com.example.data.TimerPhase
 import com.example.ui.ChargingUiState
+import com.example.ui.i18n.appStrings
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -87,6 +87,7 @@ fun TimerScreen(
     onGoToEstimate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = appStrings
     val context = LocalContext.current
     var notificationsPermitted by remember {
         mutableStateOf(AlarmPlayer.areNotificationsPermitted(context))
@@ -154,7 +155,7 @@ fun TimerScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = stringResource(R.string.timer_title),
+                            text = s.timerTitle,
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -168,9 +169,9 @@ fun TimerScreen(
                         ) {
                             Text(
                                 text = if (uiState.timerPhase == TimerPhase.RUNNING) {
-                                    stringResource(R.string.timer_status_charging)
+                                    s.timerStatusCharging
                                 } else {
-                                    stringResource(R.string.timer_status_paused)
+                                    s.timerStatusPaused
                                 },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (uiState.timerPhase == TimerPhase.RUNNING) {
@@ -206,19 +207,25 @@ fun TimerScreen(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = uiState.timerScooterName,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = "${uiState.timerStartPercent}% → ${uiState.timerTargetPercent}%",
+                                    text = "${uiState.timerStartPercent}%\u00A0→\u00A0${uiState.timerTargetPercent}%",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.testTag("timer_percent_range_text")
                                 )
                             }
 
@@ -238,7 +245,7 @@ fun TimerScreen(
                                     "--:--"
                                 }
                                 Text(
-                                    text = "Dự kiến rút sạc lúc $finishClock",
+                                    text = s.timerEstUnplugAt(finishClock),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -266,7 +273,7 @@ fun TimerScreen(
                                     contentDescription = null,
                                     modifier = Modifier.padding(end = 6.dp)
                                 )
-                                Text(stringResource(R.string.timer_pause))
+                                Text(s.timerPause)
                             }
                         } else {
                             Button(
@@ -282,7 +289,7 @@ fun TimerScreen(
                                     contentDescription = null,
                                     modifier = Modifier.padding(end = 6.dp)
                                 )
-                                Text(stringResource(R.string.timer_resume))
+                                Text(s.timerResume)
                             }
                         }
 
@@ -299,7 +306,7 @@ fun TimerScreen(
                                 contentDescription = null,
                                 modifier = Modifier.padding(end = 6.dp)
                             )
-                            Text(stringResource(R.string.timer_add_5m))
+                            Text(s.timerAdd5m)
                         }
                     }
                 }
@@ -320,7 +327,7 @@ fun TimerScreen(
                                 contentDescription = null,
                                 modifier = Modifier.padding(end = 6.dp)
                             )
-                            Text(stringResource(R.string.timer_cancel))
+                            Text(s.timerCancel)
                         }
 
                         OutlinedButton(
@@ -334,7 +341,7 @@ fun TimerScreen(
                                 contentDescription = null,
                                 modifier = Modifier.padding(end = 6.dp)
                             )
-                            Text(stringResource(R.string.timer_test_ring))
+                            Text(s.timerTestRing)
                         }
                     }
                 }
@@ -351,6 +358,7 @@ private fun CountdownDial(
     targetPercent: Int,
     isRunning: Boolean
 ) {
+    val s = appStrings
     val animatedProgress by animateFloatAsState(
         targetValue = progressFraction,
         animationSpec = tween(durationMillis = 450),
@@ -421,7 +429,7 @@ private fun CountdownDial(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = stringResource(R.string.timer_remaining_label),
+                text = s.timerRemainingLabel,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -442,10 +450,12 @@ private fun CountdownDial(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "~$liveEstimatedPercent% / $targetPercent%",
+                    text = "~$liveEstimatedPercent%\u00A0/\u00A0$targetPercent%",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -461,6 +471,7 @@ private fun IdleTimerState(
     onDemoFiveSecCountdown: () -> Unit,
     onTestRing: () -> Unit
 ) {
+    val s = appStrings
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -493,7 +504,7 @@ private fun IdleTimerState(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = stringResource(R.string.timer_status_idle),
+            text = s.timerStatusIdle,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
@@ -502,7 +513,7 @@ private fun IdleTimerState(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = stringResource(R.string.timer_idle_hint),
+            text = s.timerIdleHint,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -517,7 +528,7 @@ private fun IdleTimerState(
                 .fillMaxWidth()
                 .height(54.dp)
         ) {
-            Text(stringResource(R.string.timer_go_estimate))
+            Text(s.timerGoEstimate)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -532,7 +543,7 @@ private fun IdleTimerState(
                     .height(48.dp)
                     .testTag("demo_5s_button")
             ) {
-                Text("Đếm thử 5 giây")
+                Text(s.timerDemo5s)
             }
             OutlinedButton(
                 onClick = onTestRing,
@@ -545,7 +556,7 @@ private fun IdleTimerState(
                     contentDescription = null,
                     modifier = Modifier.padding(end = 6.dp)
                 )
-                Text(stringResource(R.string.timer_test_ring))
+                Text(s.timerTestRing)
             }
         }
     }
@@ -556,6 +567,7 @@ private fun NotificationPermissionBanner(
     onEnableClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = appStrings
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -578,13 +590,13 @@ private fun NotificationPermissionBanner(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Chưa bật quyền thông báo",
+                    text = s.notifPermMissingTitle,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
                 Text(
-                    text = "Bật thông báo để thanh trạng thái hiện nhắc nhở khi sạc xong.",
+                    text = s.notifPermMissingBody,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
@@ -593,7 +605,7 @@ private fun NotificationPermissionBanner(
                 onClick = onEnableClick,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Text("Bật")
+                Text(s.enableAction)
             }
         }
     }

@@ -4,6 +4,11 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +37,10 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ElectricScooter
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsOff
@@ -68,6 +76,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,20 +85,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.example.R
 import com.example.alarm.VoiceRecorderManager
 import com.example.data.AlarmRingtone
+import com.example.data.AppFontChoice
+import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
 import com.example.data.ChargingEstimator
 import com.example.data.ChargingHabit
 import com.example.data.UsageIntensity
 import com.example.ui.ChargingUiState
-import java.util.Locale
+import com.example.ui.i18n.appStrings
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -103,6 +112,9 @@ fun SettingsScreen(
         chargingHabit: ChargingHabit
     ) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onSelectFontChoice: (AppFontChoice) -> Unit,
+    onUpdateFontScale: (Float) -> Unit,
     onChangeScooterClick: () -> Unit,
     onSelectRingtone: (AlarmRingtone) -> Unit,
     onToggleRingtonePreview: (AlarmRingtone) -> Unit,
@@ -118,12 +130,14 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = appStrings
     val context = LocalContext.current
     var showNameDialog by remember { mutableStateOf(false) }
     var showBatteryHealthSheet by remember { mutableStateOf(false) }
     var showRingtoneSheet by remember { mutableStateOf(false) }
     var showLogoutConfirmDialog by remember { mutableStateOf(false) }
     var micPermissionDenied by remember { mutableStateOf(false) }
+    var isTextFontExpanded by rememberSaveable { mutableStateOf(false) }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -157,10 +171,10 @@ fun SettingsScreen(
     }
 
     val soundRowSubtitle = when {
-        uiState.silentAlarmMode -> "Đang tắt nhạc chuông · Vẫn có thể chọn sẵn âm báo"
+        uiState.silentAlarmMode -> s.settingsRingtoneSilentSub
         uiState.isCustomVoiceSelected && uiState.hasCustomVoiceRecording ->
-            "Giọng nói của bạn (${uiState.customVoiceDurationSeconds} giây) · Tự ghi âm nhắc rút sạc"
-        else -> "${uiState.selectedRingtone.titleVi} · ${uiState.selectedRingtone.descVi}"
+            s.settingsVoiceRowSub(uiState.customVoiceDurationSeconds)
+        else -> "${uiState.selectedRingtone.title(s.language)} · ${uiState.selectedRingtone.desc(s.language)}"
     }
 
     Box(
@@ -176,7 +190,7 @@ fun SettingsScreen(
         ) {
             item {
                 Text(
-                    text = stringResource(R.string.nav_settings),
+                    text = s.navSettings,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -186,17 +200,12 @@ fun SettingsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Giao diện hiển thị",
+                        text = s.settingsAppearanceSection,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         AppThemeMode.entries.forEachIndexed { index, mode ->
-                            val shortLabel = when (mode) {
-                                AppThemeMode.LIGHT -> "Sáng"
-                                AppThemeMode.DARK -> "Tối"
-                                AppThemeMode.SYSTEM -> "Hệ thống"
-                            }
                             SegmentedButton(
                                 selected = uiState.themeMode == mode,
                                 onClick = { onSelectThemeMode(mode) },
@@ -206,18 +215,219 @@ fun SettingsScreen(
                                 ),
                                 modifier = Modifier.testTag("theme_mode_${mode.id}")
                             ) {
-                                Text(shortLabel)
+                                Text(mode.label(s.language))
                             }
                         }
                     }
                 }
             }
 
-            // 2. Xe & Hồ sơ pin (Grouped Clean List Rows)
+            // 2. Language Selector
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Xe & Hồ sơ pin",
+                        text = s.settingsLanguageSection,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        AppLanguage.entries.forEachIndexed { index, lang ->
+                            SegmentedButton(
+                                selected = uiState.language == lang,
+                                onClick = { onSelectLanguage(lang) },
+                                shape = SegmentedButtonDefaults.itemShape(
+                                    index = index,
+                                    count = AppLanguage.entries.size
+                                ),
+                                modifier = Modifier.testTag("settings_language_${lang.id}")
+                            ) {
+                                Text(lang.title)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Text Size & Font Style (ONLY inside Settings, collapsible to save space)
+            item {
+                val scalePercent = (uiState.fontScale * 100f).roundToInt()
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.large)
+                        .testTag("settings_text_font_card")
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { isTextFontExpanded = !isTextFontExpanded }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("settings_text_font_toggle"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.FormatSize,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = s.settingsTextFontSection,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "$scalePercent% · ${s.fontChoiceLabel(uiState.fontChoice)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = if (isTextFontExpanded) {
+                                    Icons.Filled.KeyboardArrowUp
+                                } else {
+                                    Icons.Filled.KeyboardArrowDown
+                                },
+                                contentDescription = if (isTextFontExpanded) {
+                                    s.collapseDetails
+                                } else {
+                                    s.expandDetails
+                                },
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = isTextFontExpanded,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = s.settingsTextSizeLabel,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "$scalePercent%",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        if (kotlin.math.abs(uiState.fontScale - 1.0f) >= 0.02f) {
+                                            TextButton(
+                                                onClick = { onUpdateFontScale(1.0f) },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier.testTag("reset_font_scale_button")
+                                            ) {
+                                                Text(
+                                                    text = s.settingsResetSizeAction,
+                                                    style = MaterialTheme.typography.labelMedium
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "A",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Slider(
+                                        value = uiState.fontScale,
+                                        onValueChange = { raw ->
+                                            val snapped = ((raw * 20f).roundToInt() / 20f).coerceIn(0.85f, 1.30f)
+                                            onUpdateFontScale(snapped)
+                                        },
+                                        valueRange = 0.85f..1.30f,
+                                        steps = 8,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("settings_font_scale_slider")
+                                    )
+                                    Text(
+                                        text = "A",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = s.settingsTextPreviewSample,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                    )
+                                }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                                Text(
+                                    text = s.settingsFontChoiceLabel,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    AppFontChoice.entries.forEach { choice ->
+                                        FilterChip(
+                                            selected = uiState.fontChoice == choice,
+                                            onClick = { onSelectFontChoice(choice) },
+                                            label = { Text(s.fontChoiceLabel(choice)) },
+                                            modifier = Modifier.testTag("settings_font_${choice.id}")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Vehicle & Battery Profile
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = s.settingsVehicleSection,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -229,8 +439,8 @@ fun SettingsScreen(
                         Column {
                             SettingsListRow(
                                 icon = Icons.Filled.Person,
-                                title = "Tên của bạn",
-                                subtitle = uiState.userName.ifBlank { "Chưa đặt tên · Nhấn để nhập" },
+                                title = s.settingsNameTitle,
+                                subtitle = uiState.userName.ifBlank { s.settingsNameEmptySubtitle },
                                 testTag = "settings_name_row",
                                 onClick = { showNameDialog = true }
                             )
@@ -240,7 +450,7 @@ fun SettingsScreen(
                             )
                             SettingsListRow(
                                 icon = Icons.Filled.ElectricScooter,
-                                title = "Xe đang sử dụng",
+                                title = s.settingsScooterTitle,
                                 subtitle = uiState.selectedScooter.name,
                                 testTag = "settings_scooter_row",
                                 onClick = onChangeScooterClick
@@ -251,8 +461,12 @@ fun SettingsScreen(
                             )
                             SettingsListRow(
                                 icon = Icons.Filled.BatteryChargingFull,
-                                title = "Độ chai & Tuổi thọ pin",
-                                subtitle = "${ChargingEstimator.formatYearsVi(uiState.batteryAgeYears)} · Sức khỏe ${uiState.batteryHealth.sohPercent}% (${uiState.batteryHealth.effectiveCapacityWh} Wh)",
+                                title = s.settingsBatteryHealthTitle,
+                                subtitle = s.settingsBatteryHealthSubtitle(
+                                    ChargingEstimator.formatYears(uiState.batteryAgeYears, s.language),
+                                    uiState.batteryHealth.sohPercent,
+                                    uiState.batteryHealth.effectiveCapacityWh
+                                ),
                                 testTag = "settings_battery_health_row",
                                 onClick = { showBatteryHealthSheet = true }
                             )
@@ -261,11 +475,11 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Âm thanh, Chế độ im lặng & Giọng nói báo rút sạc
+            // 5. Sound, Silent Mode & Custom Voice Alarm
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Âm thanh & Thông báo",
+                        text = s.settingsSoundSection,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -300,12 +514,12 @@ fun SettingsScreen(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = stringResource(R.string.silent_alarm_title),
+                                        text = s.settingsSilentTitle,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = stringResource(R.string.silent_alarm_subtitle),
+                                        text = s.settingsSilentSubtitle,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -328,7 +542,7 @@ fun SettingsScreen(
                                 } else {
                                     Icons.Filled.MusicNote
                                 },
-                                title = stringResource(R.string.settings_ringtone_section),
+                                title = s.settingsRingtoneSection,
                                 subtitle = soundRowSubtitle,
                                 testTag = "settings_ringtone_row",
                                 onClick = { showRingtoneSheet = true }
@@ -338,11 +552,11 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Tài khoản & Đăng xuất
+            // 6. Account & Logout
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Tài khoản & Phiên sử dụng",
+                        text = s.settingsAccountSection,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -353,8 +567,8 @@ fun SettingsScreen(
                     ) {
                         SettingsListRow(
                             icon = Icons.AutoMirrored.Filled.Logout,
-                            title = stringResource(R.string.logout_action),
-                            subtitle = stringResource(R.string.logout_subtitle),
+                            title = s.logoutAction,
+                            subtitle = s.logoutSubtitle,
                             iconTint = MaterialTheme.colorScheme.error,
                             titleColor = MaterialTheme.colorScheme.error,
                             testTag = "settings_logout_row",
@@ -385,12 +599,8 @@ fun SettingsScreen(
     if (showLogoutConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutConfirmDialog = false },
-            title = { Text("Đăng xuất hồ sơ?") },
-            text = {
-                Text(
-                    "Ứng dụng sẽ đặt lại tên, hồ sơ pin và dừng đồng hồ hẹn giờ hiện tại (nếu có) để bạn quay về màn hình thiết lập người dùng mới."
-                )
-            },
+            title = { Text(s.logoutDialogTitle) },
+            text = { Text(s.logoutDialogBody) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -403,12 +613,12 @@ fun SettingsScreen(
                     ),
                     modifier = Modifier.testTag("confirm_logout_button")
                 ) {
-                    Text(stringResource(R.string.logout_action))
+                    Text(s.logoutAction)
                 }
             },
             dismissButton = {
                 OutlinedButton(onClick = { showLogoutConfirmDialog = false }) {
-                    Text(stringResource(R.string.cancel_action))
+                    Text(s.cancelAction)
                 }
             }
         )
@@ -429,7 +639,7 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Hồ sơ độ chai pin",
+                    text = s.batteryHealthSheetTitle,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -440,12 +650,12 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Thời gian đã sử dụng",
+                        text = s.onboardingYearsUsedLabel,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = ChargingEstimator.formatYearsVi(uiState.batteryAgeYears),
+                        text = ChargingEstimator.formatYears(uiState.batteryAgeYears, s.language),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -485,13 +695,18 @@ fun SettingsScreen(
                                     uiState.chargingHabit
                                 )
                             },
-                            label = { Text(if (yr == 0f) "Mới" else "${yr.toInt()} năm") }
+                            label = {
+                                Text(
+                                    if (yr == 0f) s.batteryHealthNewChip
+                                    else s.onboardingYearChip(yr.toInt())
+                                )
+                            }
                         )
                     }
                 }
 
                 Text(
-                    text = "Tần suất di chuyển hằng ngày",
+                    text = s.onboardingUsageLabel,
                     style = MaterialTheme.typography.labelLarge
                 )
                 FlowRow(
@@ -509,13 +724,13 @@ fun SettingsScreen(
                                     uiState.chargingHabit
                                 )
                             },
-                            label = { Text(intensity.labelVi) }
+                            label = { Text(intensity.label(s.language)) }
                         )
                     }
                 }
 
                 Text(
-                    text = "Thói quen sạc pin",
+                    text = s.onboardingHabitLabel,
                     style = MaterialTheme.typography.labelLarge
                 )
                 FlowRow(
@@ -533,7 +748,7 @@ fun SettingsScreen(
                                     habit
                                 )
                             },
-                            label = { Text(habit.labelVi) }
+                            label = { Text(habit.label(s.language)) }
                         )
                     }
                 }
@@ -552,7 +767,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Sức khỏe pin (${uiState.selectedScooter.chemistry.shortLabel})",
+                                text = s.onboardingSohTitle(uiState.selectedScooter.chemistry.shortName(s.language)),
                                 style = MaterialTheme.typography.labelLarge
                             )
                             Text(
@@ -570,8 +785,7 @@ fun SettingsScreen(
                                 .clip(RoundedCornerShape(4.dp))
                         )
                         Text(
-                            text = stringResource(
-                                R.string.battery_degradation_note,
+                            text = s.onboardingDegradationNote(
                                 uiState.batteryHealth.degradationPercent,
                                 uiState.batteryHealth.effectiveCapacityWh
                             ),
@@ -580,9 +794,7 @@ fun SettingsScreen(
                         )
                         if (uiState.batteryHealth.estimatedCycles > 0) {
                             Text(
-                                text = String.format(
-                                    Locale.US,
-                                    "~%d chu kỳ · Thời gian: -%.1f%% · Chu kỳ sạc: -%.1f%%",
+                                text = s.batteryHealthCyclesSummary(
                                     uiState.batteryHealth.estimatedCycles,
                                     uiState.batteryHealth.calendarFadePercent,
                                     uiState.batteryHealth.cycleFadePercent
@@ -618,17 +830,16 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.settings_ringtone_section),
+                    text = s.settingsRingtoneSection,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = stringResource(R.string.settings_ringtone_hint),
+                    text = s.settingsRingtoneHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Custom Voice Recording Card
                 VoiceAlarmRecorderCard(
                     uiState = uiState,
                     micPermissionDenied = micPermissionDenied,
@@ -642,7 +853,7 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Nhạc chuông hệ thống",
+                    text = s.systemRingtonesLabel,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -691,12 +902,12 @@ fun SettingsScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = ringtone.titleVi,
+                                    text = ringtone.title(s.language),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
                                 Text(
-                                    text = ringtone.descVi,
+                                    text = ringtone.desc(s.language),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -715,9 +926,9 @@ fun SettingsScreen(
                                         Icons.Filled.PlayArrow
                                     },
                                     contentDescription = if (isPreviewing) {
-                                        stringResource(R.string.ringtone_stop_preview)
+                                        s.ringtoneStopPreview
                                     } else {
-                                        stringResource(R.string.ringtone_preview)
+                                        s.ringtonePreview
                                     }
                                 )
                             }
@@ -740,6 +951,7 @@ private fun VoiceAlarmRecorderCard(
     onDeleteRecording: () -> Unit,
     onTogglePreview: () -> Unit
 ) {
+    val s = appStrings
     val isSelected = uiState.isCustomVoiceSelected && uiState.hasCustomVoiceRecording
     val isPreviewing = uiState.previewingRingtoneId == AlarmRingtone.CUSTOM_VOICE_ID
 
@@ -786,9 +998,7 @@ private fun VoiceAlarmRecorderCard(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = String.format(
-                                Locale.US,
-                                "Đang ghi âm · 00:%02d / 00:%02d",
+                            text = s.voiceRecordingProgress(
                                 uiState.recordingVoiceSeconds,
                                 VoiceRecorderManager.MAX_DURATION_SECONDS
                             ),
@@ -797,7 +1007,7 @@ private fun VoiceAlarmRecorderCard(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Nói lời nhắc của bạn (VD: \"Xe đầy pin rồi, rút sạc ngay nhé!\")",
+                            text = s.voiceRecordingHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -826,7 +1036,7 @@ private fun VoiceAlarmRecorderCard(
                             .weight(1f)
                             .testTag("cancel_voice_recording_button")
                     ) {
-                        Text(stringResource(R.string.cancel_action))
+                        Text(s.cancelAction)
                     }
                     Button(
                         onClick = onStopRecording,
@@ -844,7 +1054,7 @@ private fun VoiceAlarmRecorderCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Dừng & Lưu")
+                        Text(s.voiceStopAndSave)
                     }
                 }
             } else if (uiState.hasCustomVoiceRecording) {
@@ -869,12 +1079,12 @@ private fun VoiceAlarmRecorderCard(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.voice_alarm_title),
+                            text = s.voiceAlarmTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Bản ghi âm ${uiState.customVoiceDurationSeconds} giây · Phát lặp lại khi báo sạc",
+                            text = s.voiceSavedSub(uiState.customVoiceDurationSeconds),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -893,9 +1103,9 @@ private fun VoiceAlarmRecorderCard(
                                 Icons.Filled.PlayArrow
                             },
                             contentDescription = if (isPreviewing) {
-                                stringResource(R.string.ringtone_stop_preview)
+                                s.ringtoneStopPreview
                             } else {
-                                stringResource(R.string.ringtone_preview)
+                                s.ringtonePreview
                             }
                         )
                     }
@@ -917,7 +1127,7 @@ private fun VoiceAlarmRecorderCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Ghi âm lại")
+                        Text(s.voiceRerecord)
                     }
                     TextButton(
                         onClick = onDeleteRecording,
@@ -932,7 +1142,7 @@ private fun VoiceAlarmRecorderCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.delete_action))
+                        Text(s.deleteAction)
                     }
                 }
             } else {
@@ -947,12 +1157,12 @@ private fun VoiceAlarmRecorderCard(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Tự ghi âm giọng nói báo sạc",
+                            text = s.voiceRecordCtaTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Thu âm lời nhắc của chính bạn (tối đa 30 giây) để phát khi xe sạc xong.",
+                            text = s.voiceRecordCtaSub,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -971,13 +1181,13 @@ private fun VoiceAlarmRecorderCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Bắt đầu ghi âm giọng nói")
+                    Text(s.voiceStartRecording)
                 }
             }
 
             if (micPermissionDenied) {
                 Text(
-                    text = "Bạn cần cấp quyền Micro để ghi âm giọng nói làm chuông báo rút sạc.",
+                    text = s.voiceMicDeniedError,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -1046,16 +1256,17 @@ private fun EditNameDialog(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit
 ) {
+    val s = appStrings
     var name by remember { mutableStateOf(initialName) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.onboarding_name_label)) },
+        title = { Text(s.onboardingNameLabel) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                placeholder = { Text(stringResource(R.string.onboarding_name_hint)) },
+                placeholder = { Text(s.onboardingNameHint) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1064,12 +1275,12 @@ private fun EditNameDialog(
         },
         confirmButton = {
             Button(onClick = { onSave(name.trim()) }) {
-                Text("Lưu")
+                Text(s.saveShortAction)
             }
         },
         dismissButton = {
             OutlinedButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel_action))
+                Text(s.cancelAction)
             }
         }
     )

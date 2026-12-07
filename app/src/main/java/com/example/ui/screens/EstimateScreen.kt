@@ -70,18 +70,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.BatteryChemistry
 import com.example.data.ChargingEstimator
 import com.example.data.ElectricScooter
 import com.example.data.TimerPhase
 import com.example.ui.ChargingUiState
 import com.example.ui.components.CustomChargerPowerDialog
+import com.example.ui.i18n.appStrings
 import com.example.ui.theme.bannerStyle
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -100,6 +99,7 @@ fun EstimateScreen(
     onOpenActiveTimerClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = appStrings
     var showChargerDialog by remember { mutableStateOf(false) }
     var editingPercentField by remember { mutableStateOf<PercentEditTarget?>(null) }
 
@@ -177,9 +177,9 @@ fun EstimateScreen(
     if (activeEdit != null) {
         PercentInputDialog(
             title = if (activeEdit == PercentEditTarget.START) {
-                stringResource(R.string.current_battery_label)
+                s.currentBatteryLabel
             } else {
-                stringResource(R.string.target_battery_label)
+                s.targetBatteryLabel
             },
             initialValue = if (activeEdit == PercentEditTarget.START) {
                 uiState.startPercent
@@ -211,7 +211,9 @@ private fun BrandHeroBannerCard(
     remainingSeconds: Long,
     onOpenActiveTimerClick: () -> Unit
 ) {
+    val s = appStrings
     val style = scooter.brand.bannerStyle()
+    val tagline = s.brandTagline(scooter.brand)
 
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -233,7 +235,7 @@ private fun BrandHeroBannerCard(
                 Box(modifier = Modifier.fillMaxSize()) {
                     Image(
                         painter = painterResource(id = activeStyle.bannerResId),
-                        contentDescription = activeStyle.taglineVi,
+                        contentDescription = tagline,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -269,7 +271,7 @@ private fun BrandHeroBannerCard(
                         color = style.badgeBg
                     ) {
                         Text(
-                            text = style.taglineVi,
+                            text = tagline,
                             style = MaterialTheme.typography.labelSmall,
                             color = style.badgeText,
                             fontWeight = FontWeight.SemiBold,
@@ -279,9 +281,9 @@ private fun BrandHeroBannerCard(
 
                     Text(
                         text = if (userName.isNotBlank()) {
-                            stringResource(R.string.greeting_user, userName)
+                            s.greetingUser(userName)
                         } else {
-                            stringResource(R.string.app_name)
+                            s.appName
                         },
                         style = MaterialTheme.typography.headlineSmall,
                         color = Color.White,
@@ -334,6 +336,7 @@ private fun HeroEstimateActionCard(
     uiState: ChargingUiState,
     onStartCountdownClick: () -> Unit
 ) {
+    val s = appStrings
     val estimate = uiState.estimate
     val isValidRange = uiState.targetPercent > uiState.startPercent
     val deltaPct = (uiState.targetPercent - uiState.startPercent).coerceAtLeast(0)
@@ -356,13 +359,13 @@ private fun HeroEstimateActionCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.estimate_card_title),
+                        text = s.estimateCardTitle,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = ChargingEstimator.formatDurationVi(estimate.totalSeconds),
+                        text = ChargingEstimator.formatDuration(estimate.totalSeconds, s.language),
                         style = MaterialTheme.typography.displayMedium,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
@@ -390,14 +393,14 @@ private fun HeroEstimateActionCard(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "Rút ${ChargingEstimator.formatClockTime(uiState.estimatedFinishEpochMs)}",
+                                text = s.unplugAtClock(ChargingEstimator.formatClockTime(uiState.estimatedFinishEpochMs)),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                     Text(
-                        text = "Ước tính ${ChargingEstimator.formatVnd(estimate.estimatedCostVnd)}",
+                        text = s.estimatedCostLine(ChargingEstimator.formatVnd(estimate.estimatedCostVnd, s.language)),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -423,14 +426,17 @@ private fun HeroEstimateActionCard(
                     modifier = Modifier.padding(end = 8.dp)
                 )
                 Text(
-                    text = stringResource(R.string.start_charging_timer),
+                    text = s.startChargingTimer,
                     style = MaterialTheme.typography.titleMedium
                 )
             }
 
-            val preChargeHint = if (estimate.includesPreChargePhase) " (gồm kích dòng <20%)" else ""
             Text(
-                text = "Nạp +$deltaPct%$preChargeHint · Báo bằng ${uiState.activeAlarmSoundTitleVi}",
+                text = s.estimateFormulaSummary(
+                    deltaPct,
+                    estimate.includesPreChargePhase,
+                    uiState.activeAlarmSoundTitle(s.language)
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -442,30 +448,15 @@ private fun HeroEstimateActionCard(
 
 @Composable
 private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
+    val s = appStrings
     val estimate = uiState.estimate
     val deltaPct = (uiState.targetPercent - uiState.startPercent).coerceAtLeast(0)
     val capWh = uiState.batteryHealth.effectiveCapacityWh
     val chemistry = uiState.selectedScooter.chemistry
     var expanded by remember { mutableStateOf(false) }
 
-    val careTips = remember(chemistry) {
-        when (chemistry) {
-            BatteryChemistry.LFP -> listOf(
-                "Hằng ngày nên sạc trong khoảng 20% – 90% để giảm nhiệt cho bộ sạc và pin.",
-                "Mỗi 1–2 tuần nên sạc đầy 100% một lần để mạch BMS cân bằng lại các cell pin.",
-                "Sau khi chạy đường dài, hãy đợi 10–15 phút cho pin nguội bớt rồi mới cắm sạc."
-            )
-            BatteryChemistry.LITHIUM_ION -> listOf(
-                "Mức sử dụng bền nhất là từ 20% đến 80–85%, hạn chế để pin cạn kiệt dưới 10%.",
-                "Không nên cắm sạc qua đêm liên tục khi pin đã đầy 100%.",
-                "Luôn đặt xe và bộ sạc ở nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp."
-            )
-            BatteryChemistry.LEAD_ACID -> listOf(
-                "Nên sạc ngay sau khi đi về, tránh để bình yếu quá lâu gây hiện tượng sunfat hóa.",
-                "Rút sạc ngay sau khi đèn báo chuyển xanh 15–30 phút để tránh phồng, chai bình.",
-                "Chỉ dùng bộ sạc đúng điện áp và dòng điện theo khuyến nghị của hãng."
-            )
-        }
+    val careTips = remember(chemistry, s.language) {
+        s.careTips(chemistry)
     }
 
     Column(
@@ -497,17 +488,12 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Chi tiết sạc & Mẹo bền pin",
+                        text = s.detailsTitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = String.format(
-                            Locale.US,
-                            "+%.2f kWh · Công thức tính & Khuyến nghị %s",
-                            estimate.energyDrawnKwh,
-                            chemistry.shortLabel
-                        ),
+                        text = s.detailsSubtitle(estimate.energyDrawnKwh, chemistry.shortName(s.language)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -520,7 +506,7 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
                     } else {
                         Icons.Filled.KeyboardArrowDown
                     },
-                    contentDescription = if (expanded) "Thu gọn chi tiết" else "Mở rộng chi tiết",
+                    contentDescription = if (expanded) s.collapseDetails else s.expandDetails,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -551,19 +537,19 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = "Tiền điện ước tính",
+                                        text = s.estCostCardTitle,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = ChargingEstimator.formatVnd(estimate.estimatedCostVnd),
+                                        text = ChargingEstimator.formatVnd(estimate.estimatedCostVnd, s.language),
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.testTag("estimated_cost_value")
                                     )
                                     Text(
-                                        text = "Đơn giá ~2.500 đ/kWh",
+                                        text = s.estCostUnitLabel,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -580,7 +566,7 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = "Điện năng tiêu thụ",
+                                        text = s.energyDrawnTitle,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -590,7 +576,7 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "Gồm hao hụt bộ sạc",
+                                        text = s.energyDrawnSub,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -601,32 +587,35 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         DetailInfoRow(
-                            label = "Công thức vùng tối ưu",
-                            value = "($deltaPct% × ${ChargingEstimator.formatNumber(capWh)} Wh) ÷ ${uiState.activeChargerWatts} W",
+                            label = s.optimalFormulaLabel,
+                            value = "($deltaPct% × ${ChargingEstimator.formatNumber(capWh, s.language)} Wh) ÷ ${uiState.activeChargerWatts} W",
                             modifier = Modifier.testTag("estimate_formula_text")
                         )
                         if (estimate.includesPreChargePhase) {
                             DetailInfoRow(
-                                label = "Đệm kích dòng dưới 20%",
-                                value = "+${ChargingEstimator.formatDurationVi(estimate.preChargeExtraSeconds)}"
+                                label = s.preChargeBufferLabel,
+                                value = "+${ChargingEstimator.formatDuration(estimate.preChargeExtraSeconds, s.language)}"
                             )
                         }
                         if (uiState.batteryHealth.degradationPercent > 0) {
                             DetailInfoRow(
-                                label = "Hiệu chỉnh chai pin",
-                                value = "Còn ${uiState.batteryHealth.sohPercent}% (${ChargingEstimator.formatNumber(capWh)} Wh)"
+                                label = s.batteryCalibrationLabel,
+                                value = s.batteryRemainingLabel(
+                                    uiState.batteryHealth.sohPercent,
+                                    ChargingEstimator.formatNumber(capWh, s.language)
+                                )
                             )
                         }
                         DetailInfoRow(
-                            label = "Âm thanh báo",
-                            value = uiState.activeAlarmSoundTitleVi
+                            label = s.alarmSoundRowLabel,
+                            value = uiState.activeAlarmSoundTitle(s.language)
                         )
 
                         if (estimate.includesPreChargePhase) {
                             val lowSocNote = if (chemistry == BatteryChemistry.LEAD_ACID) {
-                                "Dưới 20% ắc quy chì có nội trở tăng & dễ sunfat hóa nên dòng nạp chậm hơn ~30%–50%. Từ 20% trở lên tính theo công thức chuẩn."
+                                s.lowSocNoteLeadAcid
                             } else {
-                                "Dưới 20% mạch BMS giảm dòng để kích áp và ổn định nhiệt cell pin (chậm hơn ~1,3–2 lần, nhất là dưới 5%–10%). Từ 20% trở lên giữ nguyên công thức tối ưu."
+                                s.lowSocNoteLithium
                             }
                             Text(
                                 text = lowSocNote,
@@ -637,7 +626,7 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
 
                         if (estimate.includesTaperPhase) {
                             Text(
-                                text = stringResource(R.string.taper_notice_body),
+                                text = s.taperNoticeBody,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -665,14 +654,14 @@ private fun ChargingDetailsAndTipsCard(uiState: ChargingUiState) {
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = "Lời khuyên sạc bền ${chemistry.shortLabel}",
+                                text = s.tipsCardTitle(chemistry.shortName(s.language)),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
 
                         Text(
-                            text = stringResource(chemistry.tipStringRes),
+                            text = s.chemistryPrimaryTip(chemistry),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Medium
@@ -739,6 +728,7 @@ private fun CompactScooterChargerCard(
     onSelectChargerWatts: (Int) -> Unit,
     onOpenCustomCharger: () -> Unit
 ) {
+    val s = appStrings
     val scooter = uiState.selectedScooter
     val activeCapWh = uiState.activeNominalCapacityWh
 
@@ -782,12 +772,12 @@ private fun CompactScooterChargerCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     val sohSuffix = if (uiState.batteryHealth.degradationPercent > 0) {
-                        " · Còn ${uiState.batteryHealth.sohPercent}%"
+                        " · ${uiState.batteryHealth.sohPercent}% SoH"
                     } else {
                         ""
                     }
                     Text(
-                        text = "${ChargingEstimator.formatNumber(activeCapWh)} Wh · ${scooter.chemistry.shortLabel} · Sạc ${uiState.activeChargerWatts}W$sohSuffix",
+                        text = "${ChargingEstimator.formatNumber(activeCapWh, s.language)} Wh · ${scooter.chemistry.shortName(s.language)} · ${s.chargerChip(uiState.activeChargerWatts)}$sohSuffix",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -807,7 +797,7 @@ private fun CompactScooterChargerCard(
                             .size(16.dp)
                             .padding(end = 4.dp)
                     )
-                    Text(stringResource(R.string.change_scooter_action))
+                    Text(s.changeScooterAction)
                 }
             }
 
@@ -818,7 +808,7 @@ private fun CompactScooterChargerCard(
                         modifier = Modifier.testTag("dual_battery_section")
                     ) {
                         Text(
-                            text = "Bạn đang sạc cục pin nào?",
+                            text = s.dualBatteryPrompt,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
@@ -832,7 +822,7 @@ private fun CompactScooterChargerCard(
                                 FilterChip(
                                     selected = selected,
                                     onClick = { onSelectBatteryPack(pack.id) },
-                                    label = { Text("${pack.labelVi} · ${pack.specLabel}") },
+                                    label = { Text("${pack.label(s.language)} · ${pack.specLabel}") },
                                     modifier = Modifier.testTag("battery_pack_${pack.id}")
                                 )
                             }
@@ -840,7 +830,7 @@ private fun CompactScooterChargerCard(
                     }
                 } else {
                     Text(
-                        text = "Sạc đồng thời 2 pin · ${dualConfig.noteVi}",
+                        text = "${s.dualBatterySimultaneousPrefix}${s.localizeDualNote(dualConfig.noteVi)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.testTag("dual_battery_section")
@@ -855,13 +845,13 @@ private fun CompactScooterChargerCard(
                 FilterChip(
                     selected = uiState.activeChargerWatts == scooter.defaultChargerWatts,
                     onClick = { onSelectChargerWatts(scooter.defaultChargerWatts) },
-                    label = { Text("Sạc ${scooter.defaultChargerWatts}W") }
+                    label = { Text(s.chargerChip(scooter.defaultChargerWatts)) }
                 )
                 scooter.optionalFastChargerWatts?.let { fastWatts ->
                     FilterChip(
                         selected = uiState.activeChargerWatts == fastWatts,
                         onClick = { onSelectChargerWatts(fastWatts) },
-                        label = { Text("Nhanh ${fastWatts}W") }
+                        label = { Text(s.fastChargerChip(fastWatts)) }
                     )
                 }
                 FilterChip(
@@ -881,7 +871,7 @@ private fun CompactScooterChargerCard(
                         ) {
                             Text("${uiState.activeChargerWatts}W")
                         } else {
-                            Text("Tùy chỉnh")
+                            Text(s.customChip)
                         }
                     }
                 )
@@ -900,6 +890,7 @@ private fun StreamlinedBatteryRangeCard(
     onEditStartClick: () -> Unit,
     onEditTargetClick: () -> Unit
 ) {
+    val s = appStrings
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -915,7 +906,7 @@ private fun StreamlinedBatteryRangeCard(
             )
 
             CompactPercentSliderRow(
-                label = stringResource(R.string.current_battery_label),
+                label = s.currentBatteryLabel,
                 percent = startPercent,
                 minVal = 0,
                 maxVal = 99,
@@ -926,7 +917,7 @@ private fun StreamlinedBatteryRangeCard(
             )
 
             CompactPercentSliderRow(
-                label = stringResource(R.string.target_battery_label),
+                label = s.targetBatteryLabel,
                 percent = targetPercent,
                 minVal = 1,
                 maxVal = 100,
@@ -943,18 +934,18 @@ private fun StreamlinedBatteryRangeCard(
                 FilterChip(
                     selected = targetPercent == 80,
                     onClick = { onTargetPercentChange(80) },
-                    label = { Text("80% · Bền pin") },
+                    label = { Text(s.preset80Recommended) },
                     modifier = Modifier.testTag("preset_80_chip")
                 )
                 FilterChip(
                     selected = targetPercent == 90,
                     onClick = { onTargetPercentChange(90) },
-                    label = { Text("90% · Cân bằng") }
+                    label = { Text(s.preset90Balanced) }
                 )
                 FilterChip(
                     selected = targetPercent == 100,
                     onClick = { onTargetPercentChange(100) },
-                    label = { Text("100% · Đầy pin") }
+                    label = { Text(s.preset100Full) }
                 )
             }
         }
@@ -966,6 +957,7 @@ private fun BatteryDualSegmentBar(
     startPercent: Int,
     targetPercent: Int
 ) {
+    val s = appStrings
     val startFrac = (startPercent / 100f).coerceIn(0f, 1f)
     val addedFrac = ((targetPercent - startPercent).coerceAtLeast(0) / 100f).coerceIn(0f, 1f - startFrac)
     val emptyFrac = (1f - startFrac - addedFrac).coerceAtLeast(0f)
@@ -1006,18 +998,18 @@ private fun BatteryDualSegmentBar(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Hiện có $startPercent%",
+                text = s.barCurrentLabel(startPercent),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.secondary
             )
             Text(
-                text = "Nạp +${(targetPercent - startPercent).coerceAtLeast(0)}%",
+                text = s.barAddingLabel((targetPercent - startPercent).coerceAtLeast(0)),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Đích $targetPercent%",
+                text = s.barTargetLabel(targetPercent),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1036,6 +1028,7 @@ private fun CompactPercentSliderRow(
     onPercentChange: (Int) -> Unit,
     onTapNumericValue: () -> Unit
 ) {
+    val s = appStrings
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1060,7 +1053,7 @@ private fun CompactPercentSliderRow(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Remove,
-                        contentDescription = "Giảm $label",
+                        contentDescription = s.decreaseLabel(label),
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1090,7 +1083,7 @@ private fun CompactPercentSliderRow(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Add,
-                        contentDescription = "Tăng $label",
+                        contentDescription = s.increaseLabel(label),
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1121,6 +1114,7 @@ private fun PercentInputDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit
 ) {
+    val s = appStrings
     var text by remember { mutableStateOf(initialValue.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -1154,18 +1148,18 @@ private fun PercentInputDialog(
                 onClick = {
                     val value = text.toIntOrNull()
                     if (value == null || value !in minAllowed..maxAllowed) {
-                        error = "Nhập phần trăm từ $minAllowed% đến $maxAllowed%."
+                        error = s.percentDialogRangeError(minAllowed, maxAllowed)
                     } else {
                         onConfirm(value)
                     }
                 }
             ) {
-                Text("Xác nhận")
+                Text(s.confirmAction)
             }
         },
         dismissButton = {
             OutlinedButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel_action))
+                Text(s.cancelAction)
             }
         }
     )

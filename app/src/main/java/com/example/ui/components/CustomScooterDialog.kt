@@ -27,8 +27,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.BatteryChemistry
+import com.example.ui.i18n.appStrings
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -36,6 +36,7 @@ fun CustomScooterDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, capacityWh: Int, chargerWatts: Int, chemistry: BatteryChemistry) -> Unit
 ) {
+    val s = appStrings
     var name by remember { mutableStateOf("") }
     var capacityText by remember { mutableStateOf("2400") }
     var chargerText by remember { mutableStateOf("400") }
@@ -46,7 +47,7 @@ fun CustomScooterDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = stringResource(R.string.custom_dialog_title),
+                text = s.customDialogTitle,
                 style = MaterialTheme.typography.titleLarge
             )
         },
@@ -58,8 +59,8 @@ fun CustomScooterDialog(
                         name = it
                         errorMessage = null
                     },
-                    label = { Text(stringResource(R.string.custom_name_label)) },
-                    placeholder = { Text("VD: Dat Bike Weaver 200") },
+                    label = { Text(s.customNameLabel) },
+                    placeholder = { Text(s.customNameHint) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -73,7 +74,7 @@ fun CustomScooterDialog(
                             capacityText = input.filter { it.isDigit() }.take(5)
                             errorMessage = null
                         },
-                        label = { Text(stringResource(R.string.custom_capacity_label)) },
+                        label = { Text(s.customCapacityLabel) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
@@ -87,7 +88,7 @@ fun CustomScooterDialog(
                             chargerText = input.filter { it.isDigit() }.take(4)
                             errorMessage = null
                         },
-                        label = { Text(stringResource(R.string.custom_charger_label)) },
+                        label = { Text(s.customChargerLabel) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
@@ -97,7 +98,7 @@ fun CustomScooterDialog(
                 }
 
                 Text(
-                    text = stringResource(R.string.custom_chemistry_label),
+                    text = s.customChemistryLabel,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -110,7 +111,7 @@ fun CustomScooterDialog(
                         FilterChip(
                             selected = chemistry == item,
                             onClick = { chemistry = item },
-                            label = { Text(item.shortLabel) }
+                            label = { Text(item.shortName(s.language)) }
                         )
                     }
                 }
@@ -132,9 +133,9 @@ fun CustomScooterDialog(
                     val cap = capacityText.toIntOrNull() ?: 0
                     val watts = chargerText.toIntOrNull() ?: 0
                     when {
-                        name.isBlank() -> errorMessage = "Vui lòng nhập tên xe."
-                        cap !in 200..20000 -> errorMessage = "Dung lượng pin hợp lệ từ 200 – 20.000 Wh."
-                        watts !in 50..5000 -> errorMessage = "Công suất sạc hợp lệ từ 50 – 5.000 W."
+                        name.isBlank() -> errorMessage = s.customNameError
+                        cap !in 200..20000 -> errorMessage = s.customCapacityError
+                        watts !in 50..5000 -> errorMessage = s.customChargerError
                         else -> {
                             onSave(name.trim(), cap, watts, chemistry)
                             onDismiss()
@@ -143,12 +144,12 @@ fun CustomScooterDialog(
                 },
                 modifier = Modifier.testTag("save_custom_scooter_button")
             ) {
-                Text(stringResource(R.string.save_action))
+                Text(s.customSaveAction)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel_action))
+                Text(s.cancelAction)
             }
         }
     )
@@ -162,16 +163,17 @@ fun CustomChargerPowerDialog(
     onConfirm: (Int) -> Unit,
     onResetDefault: () -> Unit
 ) {
+    val s = appStrings
     var wattsText by remember { mutableStateOf(currentWatts.toString()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Điều chỉnh công suất sạc") },
+        title = { Text(s.chargerDialogTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Mặc định của hãng là ${defaultWatts}W. Nhập công suất bộ sạc thực tế bạn đang cắm (W):",
+                    text = s.chargerDialogSubtitle(defaultWatts),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -181,7 +183,7 @@ fun CustomChargerPowerDialog(
                         wattsText = input.filter { it.isDigit() }.take(4)
                         errorMessage = null
                     },
-                    label = { Text("Công suất (W)") },
+                    label = { Text(s.chargerPowerLabel) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -200,14 +202,14 @@ fun CustomChargerPowerDialog(
                 onClick = {
                     val watts = wattsText.toIntOrNull() ?: 0
                     if (watts !in 50..5000) {
-                        errorMessage = "Nhập công suất từ 50W đến 5.000W."
+                        errorMessage = s.chargerPowerError
                     } else {
                         onConfirm(watts)
                         onDismiss()
                     }
                 }
             ) {
-                Text("Áp dụng")
+                Text(s.applyAction)
             }
         },
         dismissButton = {
@@ -218,10 +220,10 @@ fun CustomChargerPowerDialog(
                         onDismiss()
                     }
                 ) {
-                    Text("Mặc định (${defaultWatts}W)")
+                    Text(s.defaultWattsAction(defaultWatts))
                 }
                 TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel_action))
+                    Text(s.cancelAction)
                 }
             }
         }

@@ -41,17 +41,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.BatteryChemistry
-import com.example.data.ChargingEstimator
 import com.example.data.ElectricScooter
 import com.example.data.EvBrand
 import com.example.ui.ChargingUiState
 import com.example.ui.components.CustomScooterDialog
+import com.example.ui.i18n.appStrings
 import java.text.Normalizer
 import java.util.Locale
 
@@ -74,6 +72,7 @@ fun CatalogScreen(
     onDeleteCustomScooter: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = appStrings
     var showAddDialog by remember { mutableStateOf(false) }
     var studentOnly by remember { mutableStateOf(false) }
     var ebikeOnly by remember { mutableStateOf(false) }
@@ -83,7 +82,8 @@ fun CatalogScreen(
         uiState.searchQuery,
         uiState.selectedBrandFilter,
         studentOnly,
-        ebikeOnly
+        ebikeOnly,
+        s.language
     ) {
         val rawQuery = normalizeVietnamese(uiState.searchQuery.trim())
         uiState.allScooters.filter { scooter ->
@@ -97,15 +97,21 @@ fun CatalogScreen(
                     append(' ')
                     append(scooter.brand.displayName)
                     append(' ')
+                    append(scooter.brand.displayNameEn)
+                    append(' ')
                     append(scooter.voltageSpec)
                     append(' ')
+                    append(s.localizeVoltageSpec(scooter.voltageSpec))
+                    append(' ')
                     append(scooter.chemistry.shortLabel)
+                    append(' ')
+                    append(scooter.chemistry.shortLabelEn)
                     append(' ')
                     append(scooter.defaultChargerWatts)
                     append("w ")
                     scooter.optionalFastChargerWatts?.let { append("${it}w ") }
-                    if (scooter.isStudent16Plus) append("hoc sinh 16+ khong can bang ")
-                    if (scooter.isEbike) append("xe dap dien tro luc ebike ")
+                    if (scooter.isStudent16Plus) append("hoc sinh 16+ khong can bang student ")
+                    if (scooter.isEbike) append("xe dap dien tro luc ebike e-bike ")
                 }
                 normalizeVietnamese(searchable).contains(rawQuery)
             }
@@ -140,17 +146,17 @@ fun CatalogScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Quay lại"
+                            contentDescription = s.catalogBackDesc
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.nav_catalog),
+                            text = s.navCatalog,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "${filteredScooters.size} dòng xe & bộ sạc tại Việt Nam",
+                            text = s.catalogSubtitleCount(filteredScooters.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -160,7 +166,7 @@ fun CatalogScreen(
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChange,
-                    placeholder = { Text(stringResource(R.string.catalog_search_hint)) },
+                    placeholder = { Text(s.catalogSearchHint) },
                     leadingIcon = {
                         Icon(imageVector = Icons.Filled.Search, contentDescription = null)
                     },
@@ -169,7 +175,7 @@ fun CatalogScreen(
                             IconButton(onClick = { onSearchQueryChange("") }) {
                                 Icon(
                                     imageVector = Icons.Filled.Clear,
-                                    contentDescription = "Xóa tìm kiếm"
+                                    contentDescription = s.catalogClearSearchDesc
                                 )
                             }
                         }
@@ -194,14 +200,14 @@ fun CatalogScreen(
                                 ebikeOnly = false
                                 onBrandFilterChange(null)
                             },
-                            label = { Text(stringResource(R.string.brand_all)) }
+                            label = { Text(s.filterAll) }
                         )
                     }
                     item {
                         FilterChip(
                             selected = ebikeOnly,
                             onClick = { ebikeOnly = !ebikeOnly },
-                            label = { Text("Xe đạp điện") },
+                            label = { Text(s.filterEbike) },
                             modifier = Modifier.testTag("filter_ebike")
                         )
                     }
@@ -209,7 +215,7 @@ fun CatalogScreen(
                         FilterChip(
                             selected = studentOnly,
                             onClick = { studentOnly = !studentOnly },
-                            label = { Text("Học sinh 16+") },
+                            label = { Text(s.filterStudent16Plus) },
                             modifier = Modifier.testTag("filter_student_16_plus")
                         )
                     }
@@ -221,7 +227,7 @@ fun CatalogScreen(
                                     if (uiState.selectedBrandFilter == brand) null else brand
                                 )
                             },
-                            label = { Text(brand.displayName) }
+                            label = { Text(brand.label(s.language)) }
                         )
                     }
                 }
@@ -245,12 +251,12 @@ fun CatalogScreen(
                             modifier = Modifier.size(56.dp)
                         )
                         Text(
-                            text = stringResource(R.string.catalog_empty_title),
+                            text = s.catalogEmptyTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = stringResource(R.string.catalog_empty_subtitle),
+                            text = s.catalogEmptySubtitle,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -285,7 +291,7 @@ fun CatalogScreen(
         ExtendedFloatingActionButton(
             onClick = { showAddDialog = true },
             icon = { Icon(imageVector = Icons.Filled.Add, contentDescription = null) },
-            text = { Text(stringResource(R.string.catalog_add_custom)) },
+            text = { Text(s.catalogAddCustom) },
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
@@ -310,20 +316,21 @@ private fun ScooterCatalogCard(
     onClick: () -> Unit,
     onDeleteClick: (() -> Unit)?
 ) {
-    val highlightPill = remember(scooter) {
+    val s = appStrings
+    val highlightPill = remember(scooter, s.language) {
         when {
-            scooter.isEbike && scooter.dualBatteryConfig != null -> "Xe đạp điện · 2 pin"
-            scooter.isEbike -> "Xe đạp điện"
-            scooter.isStudent16Plus && scooter.dualBatteryConfig != null -> "Học sinh 16+ · 2 pin"
-            scooter.isStudent16Plus -> "Học sinh 16+"
-            scooter.dualBatteryConfig != null -> "2 pin"
+            scooter.isEbike && scooter.dualBatteryConfig != null -> "${s.badgeEbike} · ${s.badgeDualBattery}"
+            scooter.isEbike -> s.badgeEbike
+            scooter.isStudent16Plus && scooter.dualBatteryConfig != null -> "${s.badgeStudent16Plus} · ${s.badgeDualBattery}"
+            scooter.isStudent16Plus -> s.badgeStudent16Plus
+            scooter.dualBatteryConfig != null -> s.badgeDualBattery
             else -> null
         }
     }
 
-    val specSummary = remember(scooter) {
-        val fastText = scooter.optionalFastChargerWatts?.let { " (nhanh ${it}W)" }.orEmpty()
-        "${scooter.voltageSpec} · Sạc ${scooter.defaultChargerWatts}W$fastText"
+    val specSummary = remember(scooter, s.language) {
+        val fastText = scooter.optionalFastChargerWatts?.let(s.fastSuffix).orEmpty()
+        "${s.localizeVoltageSpec(scooter.voltageSpec)} · ${s.chargerChip(scooter.defaultChargerWatts)}$fastText"
     }
 
     Surface(
@@ -359,7 +366,7 @@ private fun ScooterCatalogCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = scooter.brand.displayName.uppercase(Locale.getDefault()),
+                        text = scooter.brand.label(s.language).uppercase(Locale.getDefault()),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -402,7 +409,7 @@ private fun ScooterCatalogCard(
                     IconButton(onClick = onDeleteClick) {
                         Icon(
                             imageVector = Icons.Filled.Delete,
-                            contentDescription = stringResource(R.string.delete_action),
+                            contentDescription = s.deleteAction,
                             tint = MaterialTheme.colorScheme.error
                         )
                     }
@@ -410,7 +417,7 @@ private fun ScooterCatalogCard(
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = "Đang chọn",
+                        contentDescription = s.catalogSelectedDesc,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )

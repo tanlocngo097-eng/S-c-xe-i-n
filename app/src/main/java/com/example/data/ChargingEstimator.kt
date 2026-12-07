@@ -179,17 +179,29 @@ object ChargingEstimator {
             .coerceIn(startPercent, targetPercent)
     }
 
-    fun formatDurationVi(totalSeconds: Long): String {
-        if (totalSeconds <= 0L) return "0 phút"
+    fun formatDuration(totalSeconds: Long, language: AppLanguage = AppLanguage.VI): String {
+        if (totalSeconds <= 0L) {
+            return if (language == AppLanguage.EN) "0 min" else "0 phút"
+        }
         val totalMinutes = ((totalSeconds + 30) / 60).coerceAtLeast(1)
         val hours = totalMinutes / 60
         val minutes = totalMinutes % 60
-        return when {
-            hours > 0 && minutes > 0 -> "$hours giờ $minutes phút"
-            hours > 0 -> "$hours giờ"
-            else -> "$minutes phút"
+        return if (language == AppLanguage.EN) {
+            when {
+                hours > 0 && minutes > 0 -> "${hours}h ${minutes}m"
+                hours > 0 -> "${hours}h"
+                else -> "${minutes}m"
+            }
+        } else {
+            when {
+                hours > 0 && minutes > 0 -> "$hours giờ $minutes phút"
+                hours > 0 -> "$hours giờ"
+                else -> "$minutes phút"
+            }
         }
     }
+
+    fun formatDurationVi(totalSeconds: Long): String = formatDuration(totalSeconds, AppLanguage.VI)
 
     fun formatCountdownClock(totalSeconds: Long): String {
         val safe = totalSeconds.coerceAtLeast(0L)
@@ -204,21 +216,38 @@ object ChargingEstimator {
         return formatter.format(Date(epochMillis))
     }
 
-    fun formatNumber(amount: Int): String {
-        return String.format(Locale("vi", "VN"), "%,d", amount).replace(',', '.')
-    }
-
-    fun formatVnd(amount: Int): String {
-        return "${formatNumber(amount)} đ"
-    }
-
-    fun formatYearsVi(years: Float): String {
-        return if (years == 0f) {
-            "Mới (< 1 năm)"
-        } else if (years % 1f == 0f) {
-            "${years.toInt()} năm"
+    fun formatNumber(amount: Int, language: AppLanguage = AppLanguage.VI): String {
+        return if (language == AppLanguage.EN) {
+            String.format(Locale.US, "%,d", amount)
         } else {
-            String.format(Locale("vi", "VN"), "%.1f năm", years)
+            String.format(Locale("vi", "VN"), "%,d", amount).replace(',', '.')
         }
     }
+
+    fun formatVnd(amount: Int, language: AppLanguage = AppLanguage.VI): String {
+        return if (language == AppLanguage.EN) {
+            "${formatNumber(amount, language)} VND"
+        } else {
+            "${formatNumber(amount, language)} đ"
+        }
+    }
+
+    fun formatYears(years: Float, language: AppLanguage = AppLanguage.VI): String {
+        return if (language == AppLanguage.EN) {
+            when {
+                years == 0f -> "New (< 1 yr)"
+                years == 1f -> "1 yr"
+                years % 1f == 0f -> "${years.toInt()} yrs"
+                else -> String.format(Locale.US, "%.1f yrs", years)
+            }
+        } else {
+            when {
+                years == 0f -> "Mới (< 1 năm)"
+                years % 1f == 0f -> "${years.toInt()} năm"
+                else -> String.format(Locale("vi", "VN"), "%.1f năm", years)
+            }
+        }
+    }
+
+    fun formatYearsVi(years: Float): String = formatYears(years, AppLanguage.VI)
 }

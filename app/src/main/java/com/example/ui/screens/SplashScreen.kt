@@ -39,12 +39,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.i18n.appStrings
 import kotlinx.coroutines.launch
 
 @Composable
 fun SplashScreen(
     modifier: Modifier = Modifier
 ) {
+    val s = appStrings
     val scale = remember { Animatable(0.86f) }
     val alpha = remember { Animatable(0f) }
 
@@ -95,13 +97,13 @@ fun SplashScreen(
             Surface(
                 modifier = Modifier.size(144.dp),
                 shape = CircleShape,
-                color = Color.White,
+                color = Color.Transparent,
                 shadowElevation = 10.dp,
                 tonalElevation = 0.dp
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_splash_logo),
-                    contentDescription = stringResource(R.string.splash_logo_desc),
+                    contentDescription = s.splashLogoDesc,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
@@ -112,7 +114,7 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = stringResource(R.string.app_name),
+                text = s.appName,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -122,7 +124,7 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = stringResource(R.string.splash_tagline),
+                text = s.splashTagline,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

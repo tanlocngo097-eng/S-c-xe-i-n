@@ -7,6 +7,8 @@ import com.example.alarm.AlarmPlayer
 import com.example.alarm.ChargingAlarmScheduler
 import com.example.alarm.VoiceRecorderManager
 import com.example.data.AlarmRingtone
+import com.example.data.AppFontChoice
+import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
 import com.example.data.BatteryChemistry
 import com.example.data.BatteryHealthInfo
@@ -21,6 +23,7 @@ import com.example.data.PreferencesRepository
 import com.example.data.TimerPhase
 import com.example.data.UsageIntensity
 import com.example.data.VietnamScooterCatalog
+import com.example.ui.i18n.stringsFor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,6 +35,10 @@ import kotlinx.coroutines.launch
 
 data class ChargingUiState(
     val isLoaded: Boolean = false,
+    val languageSelected: Boolean = false,
+    val language: AppLanguage = AppLanguage.VI,
+    val fontChoice: AppFontChoice = AppFontChoice.AUTO,
+    val fontScale: Float = 1.0f,
     val tutorialCompleted: Boolean = false,
     val onboardingCompleted: Boolean = true,
     val userName: String = "",
@@ -95,12 +102,14 @@ data class ChargingUiState(
             progressFraction = timerProgressFraction
         )
 
+    fun activeAlarmSoundTitle(lang: AppLanguage = language): String = when {
+        silentAlarmMode -> stringsFor(lang).silentAlertShortLabel
+        isCustomVoiceSelected && hasCustomVoiceRecording -> stringsFor(lang).voiceAlarmTitle
+        else -> selectedRingtone.title(lang)
+    }
+
     val activeAlarmSoundTitleVi: String
-        get() = when {
-            silentAlarmMode -> "Chỉ thông báo & rung (Tắt chuông)"
-            isCustomVoiceSelected && hasCustomVoiceRecording -> "Giọng nói của bạn"
-            else -> selectedRingtone.titleVi
-        }
+        get() = activeAlarmSoundTitle(language)
 
     val activeAlarmSoundId: String
         get() = if (isCustomVoiceSelected && hasCustomVoiceRecording) {
@@ -187,7 +196,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
                 val now = System.currentTimeMillis()
                 val persisted = latestPersistedState
                 currentTimeMillisFlow.value = now
-                VoiceRecorderManager.updateElapsedSeconds(appContext)
+                VoiceRecorderManager.updateElapsedSeconds(appContext, persisted.language)
 
                 if (persisted.timerPhase == TimerPhase.RUNNING &&
                     persisted.timerEndEpochMs > 0L &&
@@ -204,7 +213,8 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
                         targetPercent = persisted.timerTargetPercent,
                         ringtone = ringtone,
                         useCustomVoice = useCustomVoice,
-                        silentMode = persisted.silentAlarmMode
+                        silentMode = persisted.silentAlarmMode,
+                        language = persisted.language
                     )
                 }
                 delay(400L)
@@ -279,6 +289,10 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
 
         return ChargingUiState(
             isLoaded = true,
+            languageSelected = persisted.languageSelected,
+            language = persisted.language,
+            fontChoice = persisted.fontChoice,
+            fontScale = persisted.fontScale,
             tutorialCompleted = persisted.tutorialCompleted,
             onboardingCompleted = persisted.onboardingCompleted,
             userName = persisted.userName,
@@ -318,6 +332,32 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             searchQuery = query,
             selectedBrandFilter = brandFilter
         )
+    }
+
+    fun selectInitialLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            repository.selectInitialLanguage(language)
+        }
+        AlarmPlayer.ensureNotificationChannel(appContext, language)
+    }
+
+    fun updateLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            repository.updateLanguage(language)
+        }
+        AlarmPlayer.ensureNotificationChannel(appContext, language)
+    }
+
+    fun updateFontChoice(choice: AppFontChoice) {
+        viewModelScope.launch {
+            repository.updateFontChoice(choice)
+        }
+    }
+
+    fun updateFontScale(scale: Float) {
+        viewModelScope.launch {
+            repository.updateFontScale(scale)
+        }
     }
 
     fun completeTutorial() {
@@ -391,7 +431,8 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
                 scooterName = scooterName,
                 targetPercent = persisted.timerTargetPercent,
                 ringtoneId = current.activeAlarmSoundId,
-                silentMode = enabled
+                silentMode = enabled,
+                language = current.language
             )
         }
     }
@@ -404,11 +445,11 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun startVoiceRecording() {
-        VoiceRecorderManager.startRecording(appContext)
+        VoiceRecorderManager.startRecording(appContext, uiState.value.language)
     }
 
     fun stopAndSaveVoiceRecording() {
-        val saved = VoiceRecorderManager.stopRecording(appContext)
+        val saved = VoiceRecorderManager.stopRecording(appContext, uiState.value.language)
         if (saved) {
             viewModelScope.launch {
                 repository.updateRingtone(AlarmRingtone.CUSTOM_VOICE_ID)
@@ -560,7 +601,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         val now = System.currentTimeMillis()
         val endMs = now + durationSec * 1000L
         val scooterName = if (current.activePackOption != null) {
-            "${current.selectedScooter.name} · ${current.activePackOption.labelVi}"
+            "${current.selectedScooter.name} · ${current.activePackOption.label(current.language)}"
         } else {
             current.selectedScooter.name
         }
@@ -573,14 +614,16 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             scooterName = scooterName,
             targetPercent = current.targetPercent,
             ringtoneId = current.activeAlarmSoundId,
-            silentMode = current.silentAlarmMode
+            silentMode = current.silentAlarmMode,
+            language = current.language
         )
         AlarmPlayer.postOngoingChargingNotification(
             context = appContext,
             scooterName = scooterName,
             startPercent = current.startPercent,
             targetPercent = current.targetPercent,
-            finishClock = ChargingEstimator.formatClockTime(endMs)
+            finishClock = ChargingEstimator.formatClockTime(endMs),
+            language = current.language
         )
 
         viewModelScope.launch {
@@ -619,14 +662,16 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             scooterName = current.timerScooterName,
             targetPercent = current.timerTargetPercent,
             ringtoneId = current.activeAlarmSoundId,
-            silentMode = current.silentAlarmMode
+            silentMode = current.silentAlarmMode,
+            language = current.language
         )
         AlarmPlayer.postOngoingChargingNotification(
             context = appContext,
             scooterName = current.timerScooterName,
             startPercent = current.timerStartPercent,
             targetPercent = current.timerTargetPercent,
-            finishClock = ChargingEstimator.formatClockTime(newEndMs)
+            finishClock = ChargingEstimator.formatClockTime(newEndMs),
+            language = current.language
         )
         viewModelScope.launch {
             repository.saveTimerResumed(newEndMs)
@@ -648,14 +693,16 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
                     scooterName = current.timerScooterName,
                     targetPercent = current.timerTargetPercent,
                     ringtoneId = current.activeAlarmSoundId,
-                    silentMode = current.silentAlarmMode
+                    silentMode = current.silentAlarmMode,
+                    language = current.language
                 )
                 AlarmPlayer.postOngoingChargingNotification(
                     context = appContext,
                     scooterName = current.timerScooterName,
                     startPercent = current.timerStartPercent,
                     targetPercent = current.timerTargetPercent,
-                    finishClock = ChargingEstimator.formatClockTime(newEndMs)
+                    finishClock = ChargingEstimator.formatClockTime(newEndMs),
+                    language = current.language
                 )
                 viewModelScope.launch {
                     repository.saveTimerRunning(
@@ -689,7 +736,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
     fun testAlarmRing() {
         val current = uiState.value
         val scooterName = if (current.activePackOption != null) {
-            "${current.selectedScooter.name} · ${current.activePackOption.labelVi}"
+            "${current.selectedScooter.name} · ${current.activePackOption.label(current.language)}"
         } else {
             current.selectedScooter.name
         }
@@ -698,7 +745,8 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             targetPercent = current.targetPercent,
             ringtone = current.selectedRingtone,
             useCustomVoice = current.isCustomVoiceSelected && current.hasCustomVoiceRecording,
-            silentMode = current.silentAlarmMode
+            silentMode = current.silentAlarmMode,
+            language = current.language
         )
     }
 
@@ -715,7 +763,8 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         targetPercent: Int,
         ringtone: AlarmRingtone,
         useCustomVoice: Boolean,
-        silentMode: Boolean
+        silentMode: Boolean,
+        language: AppLanguage = AppLanguage.VI
     ) {
         AlarmPlayer.startAlarm(
             context = appContext,
@@ -727,7 +776,8 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             context = appContext,
             scooterName = scooterName,
             targetPercent = targetPercent,
-            silentMode = silentMode
+            silentMode = silentMode,
+            language = language
         )
         viewModelScope.launch {
             repository.saveTimerRinging()

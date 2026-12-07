@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.i18n.appStrings
 import kotlinx.coroutines.launch
 
 private data class TutorialSlide(
@@ -65,37 +66,12 @@ private data class TutorialSlide(
     @DrawableRes val imageRes: Int
 )
 
-private val tutorialSlides = listOf(
-    TutorialSlide(
-        stepLabel = "Bước 1 / 5",
-        title = "Chọn xe & công suất sạc",
-        description = "Chọn đúng mẫu xe của bạn và công suất bộ sạc đang dùng. Bạn có thể chuyển đổi qua lại giữa các xe rất dễ dàng.",
-        imageRes = R.drawable.img_guide_vehicle_1796562175534
-    ),
-    TutorialSlide(
-        stepLabel = "Bước 2 / 5",
-        title = "Chọn mức pin muốn sạc",
-        description = "Kéo thanh trượt hoặc bấm dấu + / - để chỉnh phần trăm pin hiện tại và mức pin bạn muốn sạc vào.",
-        imageRes = R.drawable.img_guide_battery_1796562175187
-    ),
-    TutorialSlide(
-        stepLabel = "Bước 3 / 5",
-        title = "Bắt đầu sạc & đếm ngược",
-        description = "Xem ngay thời gian sạc dự kiến và giờ đầy pin rồi bấm Bắt đầu sạc để ứng dụng tự đếm ngược giúp bạn.",
-        imageRes = R.drawable.img_guide_timer_1796562176933
-    ),
-    TutorialSlide(
-        stepLabel = "Bước 4 / 5",
-        title = "Chọn nhạc & ghi âm giọng nói",
-        description = "Trong phần Cài đặt, bạn có thể chọn nhạc chuông báo đầy pin, bật chỉ rung hoặc tự ghi âm giọng nói của chính bạn.",
-        imageRes = R.drawable.img_guide_alarm_1796562177547
-    ),
-    TutorialSlide(
-        stepLabel = "Bước 5 / 5",
-        title = "Tùy chỉnh trong Cài đặt",
-        description = "Mở Cài đặt bất cứ lúc nào để chuyển giao diện Sáng / Tối, đổi thông tin xe hoặc bấm Đăng xuất khi cần.",
-        imageRes = R.drawable.img_guide_settings_1796562177294
-    )
+private val tutorialSlideImages = listOf(
+    R.drawable.img_guide_vehicle_1796562175534,
+    R.drawable.img_guide_battery_1796562175187,
+    R.drawable.img_guide_timer_1796562176933,
+    R.drawable.img_guide_alarm_1796562177547,
+    R.drawable.img_guide_settings_1796562177294
 )
 
 @Composable
@@ -103,6 +79,15 @@ fun TutorialGuideScreen(
     onFinishGuide: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = appStrings
+    val tutorialSlides = s.tutorialSteps.mapIndexed { index, text ->
+        TutorialSlide(
+            stepLabel = text.stepLabel,
+            title = text.title,
+            description = text.description,
+            imageRes = tutorialSlideImages.getOrElse(index) { tutorialSlideImages.last() }
+        )
+    }
     val pagerState = rememberPagerState(pageCount = { tutorialSlides.size })
     val coroutineScope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == tutorialSlides.lastIndex
@@ -132,7 +117,7 @@ fun TutorialGuideScreen(
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = stringResource(R.string.tutorial_header_badge),
+                        text = s.tutorialHeaderBadge,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -223,7 +208,7 @@ fun TutorialGuideScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = stringResource(R.string.tutorial_swipe_hint),
+                                text = s.tutorialSwipeHint,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -240,7 +225,7 @@ fun TutorialGuideScreen(
                             modifier = Modifier.testTag("tutorial_next_button")
                         ) {
                             Text(
-                                text = stringResource(R.string.tutorial_next_step),
+                                text = s.tutorialNextStep,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
                             )
@@ -274,7 +259,7 @@ fun TutorialGuideScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.tutorial_done_button),
+                            text = s.tutorialDoneButton,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )

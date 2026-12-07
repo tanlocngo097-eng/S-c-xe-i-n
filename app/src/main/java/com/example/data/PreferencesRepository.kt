@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "sac_xe_dien_prefs")
@@ -23,6 +24,10 @@ enum class TimerPhase {
 }
 
 data class PersistedAppState(
+    val languageSelected: Boolean = false,
+    val language: AppLanguage = AppLanguage.VI,
+    val fontChoice: AppFontChoice = AppFontChoice.AUTO,
+    val fontScale: Float = 1.0f,
     val tutorialCompleted: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val userName: String = "",
@@ -50,6 +55,10 @@ data class PersistedAppState(
 class PreferencesRepository(private val context: Context) {
 
     private object Keys {
+        val LANGUAGE_SELECTED = booleanPreferencesKey("language_selected")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val FONT_CHOICE = stringPreferencesKey("font_choice")
+        val FONT_SCALE = floatPreferencesKey("font_scale")
         val TUTORIAL_COMPLETED = booleanPreferencesKey("tutorial_completed")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val USER_NAME = stringPreferencesKey("user_name")
@@ -80,6 +89,10 @@ class PreferencesRepository(private val context: Context) {
         val phaseName = prefs[Keys.TIMER_PHASE] ?: TimerPhase.IDLE.name
         val phase = runCatching { TimerPhase.valueOf(phaseName) }.getOrDefault(TimerPhase.IDLE)
         PersistedAppState(
+            languageSelected = prefs[Keys.LANGUAGE_SELECTED] ?: false,
+            language = AppLanguage.fromId(prefs[Keys.APP_LANGUAGE]),
+            fontChoice = AppFontChoice.fromId(prefs[Keys.FONT_CHOICE]),
+            fontScale = (prefs[Keys.FONT_SCALE] ?: 1.0f).coerceIn(0.85f, 1.30f),
             tutorialCompleted = prefs[Keys.TUTORIAL_COMPLETED] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             userName = prefs[Keys.USER_NAME].orEmpty(),
@@ -105,8 +118,39 @@ class PreferencesRepository(private val context: Context) {
         )
     }
 
+    suspend fun readLanguage(): AppLanguage {
+        val prefs = context.dataStore.data.first()
+        return AppLanguage.fromId(prefs[Keys.APP_LANGUAGE])
+    }
+
+    suspend fun selectInitialLanguage(language: AppLanguage) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.APP_LANGUAGE] = language.id
+            prefs[Keys.LANGUAGE_SELECTED] = true
+        }
+    }
+
+    suspend fun updateLanguage(language: AppLanguage) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.APP_LANGUAGE] = language.id
+        }
+    }
+
+    suspend fun updateFontChoice(choice: AppFontChoice) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.FONT_CHOICE] = choice.id
+        }
+    }
+
+    suspend fun updateFontScale(scale: Float) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.FONT_SCALE] = scale.coerceIn(0.85f, 1.30f)
+        }
+    }
+
     suspend fun completeTutorial() {
         context.dataStore.edit { prefs ->
+            prefs[Keys.LANGUAGE_SELECTED] = true
             prefs[Keys.TUTORIAL_COMPLETED] = true
         }
     }
@@ -244,6 +288,7 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun logout() {
         context.dataStore.edit { prefs ->
+            prefs[Keys.LANGUAGE_SELECTED] = false
             prefs[Keys.TUTORIAL_COMPLETED] = false
             prefs[Keys.ONBOARDING_COMPLETED] = false
             prefs[Keys.USER_NAME] = ""

@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -62,7 +61,7 @@ import com.example.data.ChargingHabit
 import com.example.data.ElectricScooter
 import com.example.data.EvBrand
 import com.example.data.UsageIntensity
-import java.util.Locale
+import com.example.ui.i18n.appStrings
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -79,6 +78,7 @@ fun OnboardingScreen(
     ) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = appStrings
     var userName by remember { mutableStateOf("") }
     var selectedBrand by remember { mutableStateOf<EvBrand?>(null) }
     var studentOnly by remember { mutableStateOf(false) }
@@ -133,7 +133,7 @@ fun OnboardingScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_ev_hero_1796377279703),
-                            contentDescription = stringResource(R.string.onboarding_welcome_title),
+                            contentDescription = s.onboardingWelcomeTitle,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -153,14 +153,14 @@ fun OnboardingScreen(
                             verticalArrangement = Arrangement.Bottom
                         ) {
                             Text(
-                                text = stringResource(R.string.onboarding_welcome_title),
+                                text = s.onboardingWelcomeTitle,
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = stringResource(R.string.onboarding_welcome_subtitle),
+                                text = s.onboardingWelcomeSubtitle,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color(0xFFE2E8F0)
                             )
@@ -190,7 +190,7 @@ fun OnboardingScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = stringResource(R.string.onboarding_name_label),
+                                text = s.onboardingNameLabel,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -198,7 +198,7 @@ fun OnboardingScreen(
                         OutlinedTextField(
                             value = userName,
                             onValueChange = { userName = it },
-                            placeholder = { Text(stringResource(R.string.onboarding_name_hint)) },
+                            placeholder = { Text(s.onboardingNameHint) },
                             singleLine = true,
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier
@@ -230,7 +230,7 @@ fun OnboardingScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = stringResource(R.string.onboarding_scooter_label),
+                                text = s.onboardingScooterLabel,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -245,21 +245,21 @@ fun OnboardingScreen(
                                         ebikeOnly = false
                                         selectedBrand = null
                                     },
-                                    label = { Text(stringResource(R.string.brand_all)) }
+                                    label = { Text(s.filterAll) }
                                 )
                             }
                             item {
                                 FilterChip(
                                     selected = ebikeOnly,
                                     onClick = { ebikeOnly = !ebikeOnly },
-                                    label = { Text("Xe đạp điện") }
+                                    label = { Text(s.filterEbike) }
                                 )
                             }
                             item {
                                 FilterChip(
                                     selected = studentOnly,
                                     onClick = { studentOnly = !studentOnly },
-                                    label = { Text("Học sinh 16+") }
+                                    label = { Text(s.filterStudent16Plus) }
                                 )
                             }
                             items(EvBrand.entries) { brand ->
@@ -269,7 +269,7 @@ fun OnboardingScreen(
                                         onClick = {
                                             selectedBrand = if (selectedBrand == brand) null else brand
                                         },
-                                        label = { Text(brand.displayName) }
+                                        label = { Text(brand.label(s.language)) }
                                     )
                                 }
                             }
@@ -308,7 +308,7 @@ fun OnboardingScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = scooter.brand.displayName,
+                                                text = scooter.brand.label(s.language),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 fontWeight = FontWeight.Bold
@@ -361,7 +361,7 @@ fun OnboardingScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = stringResource(R.string.onboarding_years_label),
+                                text = s.onboardingYearsLabel,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -373,12 +373,12 @@ fun OnboardingScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Thời gian đã sử dụng",
+                                text = s.onboardingYearsUsedLabel,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = ChargingEstimator.formatYearsVi(batteryAgeYears),
+                                text = ChargingEstimator.formatYears(batteryAgeYears, s.language),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
@@ -405,13 +405,18 @@ fun OnboardingScreen(
                                 FilterChip(
                                     selected = batteryAgeYears == yr,
                                     onClick = { batteryAgeYears = yr },
-                                    label = { Text(if (yr == 0f) "Mới mua" else "${yr.toInt()} năm") }
+                                    label = {
+                                        Text(
+                                            if (yr == 0f) s.onboardingNewChip
+                                            else s.onboardingYearChip(yr.toInt())
+                                        )
+                                    }
                                 )
                             }
                         }
 
                         Text(
-                            text = "Tần suất di chuyển hằng ngày",
+                            text = s.onboardingUsageLabel,
                             style = MaterialTheme.typography.labelLarge
                         )
                         FlowRow(
@@ -422,13 +427,13 @@ fun OnboardingScreen(
                                 FilterChip(
                                     selected = usageIntensity == item,
                                     onClick = { usageIntensity = item },
-                                    label = { Text(item.labelVi) }
+                                    label = { Text(item.label(s.language)) }
                                 )
                             }
                         }
 
                         Text(
-                            text = "Thói quen sạc pin",
+                            text = s.onboardingHabitLabel,
                             style = MaterialTheme.typography.labelLarge
                         )
                         FlowRow(
@@ -439,7 +444,7 @@ fun OnboardingScreen(
                                 FilterChip(
                                     selected = chargingHabit == habit,
                                     onClick = { chargingHabit = habit },
-                                    label = { Text(habit.labelVi) }
+                                    label = { Text(habit.label(s.language)) }
                                 )
                             }
                         }
@@ -458,7 +463,7 @@ fun OnboardingScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = "Sức khỏe pin (${selectedScooter.chemistry.shortLabel})",
+                                        text = s.onboardingSohTitle(selectedScooter.chemistry.shortName(s.language)),
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                     Text(
@@ -476,8 +481,7 @@ fun OnboardingScreen(
                                         .clip(RoundedCornerShape(4.dp))
                                 )
                                 Text(
-                                    text = stringResource(
-                                        R.string.battery_degradation_note,
+                                    text = s.onboardingDegradationNote(
                                         healthInfo.degradationPercent,
                                         healthInfo.effectiveCapacityWh
                                     ),
@@ -486,9 +490,7 @@ fun OnboardingScreen(
                                 )
                                 if (healthInfo.estimatedCycles > 0) {
                                     Text(
-                                        text = String.format(
-                                            Locale.US,
-                                            "~%d chu kỳ · Lão hóa thời gian: -%.1f%% · Chu kỳ sạc: -%.1f%%",
+                                        text = s.onboardingCyclesNote(
                                             healthInfo.estimatedCycles,
                                             healthInfo.calendarFadePercent,
                                             healthInfo.cycleFadePercent
@@ -506,7 +508,7 @@ fun OnboardingScreen(
             item {
                 Button(
                     onClick = {
-                        val finalName = userName.trim().ifEmpty { "Bạn" }
+                        val finalName = userName.trim().ifEmpty { s.onboardingDefaultName }
                         onComplete(
                             finalName,
                             selectedScooter.id,
@@ -522,7 +524,7 @@ fun OnboardingScreen(
                         .testTag("onboarding_complete_button")
                 ) {
                     Text(
-                        text = stringResource(R.string.onboarding_finish_button),
+                        text = s.onboardingFinishButton,
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.width(8.dp))

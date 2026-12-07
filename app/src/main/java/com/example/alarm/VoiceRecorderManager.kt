@@ -5,6 +5,7 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
+import com.example.data.AppLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,7 +52,7 @@ object VoiceRecorderManager {
 
     @Suppress("DEPRECATION")
     @Synchronized
-    fun startRecording(context: Context): Boolean {
+    fun startRecording(context: Context, language: AppLanguage = AppLanguage.VI): Boolean {
         if (_isRecording.value) return false
         val appContext = context.applicationContext
         AlarmPlayer.stopPreview()
@@ -95,25 +96,29 @@ object VoiceRecorderManager {
             tempFile.delete()
             _isRecording.value = false
             _recordingSeconds.value = 0
-            _recorderError.value = "Không thể bật micro để ghi âm (${err.localizedMessage ?: "lỗi thiết bị"})."
+            _recorderError.value = if (language == AppLanguage.EN) {
+                "Unable to start microphone (${err.localizedMessage ?: "device error"})."
+            } else {
+                "Không thể bật micro để ghi âm (${err.localizedMessage ?: "lỗi thiết bị"})."
+            }
             false
         }
     }
 
     @Synchronized
-    fun updateElapsedSeconds(context: Context) {
+    fun updateElapsedSeconds(context: Context, language: AppLanguage = AppLanguage.VI) {
         if (!_isRecording.value) return
         val elapsedSec = ((SystemClock.elapsedRealtime() - recordingStartElapsedMs) / 1000L)
             .toInt()
             .coerceAtLeast(0)
         _recordingSeconds.value = elapsedSec.coerceAtMost(MAX_DURATION_SECONDS)
         if (elapsedSec >= MAX_DURATION_SECONDS) {
-            stopRecording(context)
+            stopRecording(context, language)
         }
     }
 
     @Synchronized
-    fun stopRecording(context: Context): Boolean {
+    fun stopRecording(context: Context, language: AppLanguage = AppLanguage.VI): Boolean {
         if (!_isRecording.value) return false
         val appContext = context.applicationContext
         val tempFile = File(appContext.filesDir, TEMP_VOICE_FILE_NAME)
@@ -132,7 +137,11 @@ object VoiceRecorderManager {
 
         if (!stoppedOk || elapsedMs < 500L || !tempFile.exists() || tempFile.length() == 0L) {
             tempFile.delete()
-            _recorderError.value = "Đoạn ghi âm quá ngắn. Hãy giữ nói ít nhất 1 giây."
+            _recorderError.value = if (language == AppLanguage.EN) {
+                "Recording is too short. Please speak for at least 1 second."
+            } else {
+                "Đoạn ghi âm quá ngắn. Hãy giữ nói ít nhất 1 giây."
+            }
             refreshSavedStatus(appContext)
             return false
         }
@@ -156,7 +165,11 @@ object VoiceRecorderManager {
             return true
         }
 
-        _recorderError.value = "Không thể lưu đoạn ghi âm. Vui lòng thử lại."
+        _recorderError.value = if (language == AppLanguage.EN) {
+            "Couldn't save recording. Please try again."
+        } else {
+            "Không thể lưu đoạn ghi âm. Vui lòng thử lại."
+        }
         return false
     }
 

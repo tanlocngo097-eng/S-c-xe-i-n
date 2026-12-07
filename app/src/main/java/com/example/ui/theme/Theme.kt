@@ -10,11 +10,17 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.example.data.AppFontChoice
+import com.example.data.AppLanguage
+import com.example.ui.i18n.LocalAppStrings
+import com.example.ui.i18n.stringsFor
 
 private val DarkColorScheme = darkColorScheme(
     primary = VoltGreenDark,
@@ -87,6 +93,9 @@ val AppShapes = Shapes(
 @Composable
 fun SacXeDienTheme(
     darkTheme: Boolean = false,
+    language: AppLanguage = AppLanguage.VI,
+    fontChoice: AppFontChoice = AppFontChoice.AUTO,
+    fontScale: Float = 1.0f,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -98,6 +107,16 @@ fun SacXeDienTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
+
+    val typography = remember(language, fontChoice, fontScale) {
+        createAppTypography(
+            language = language,
+            fontChoice = fontChoice,
+            fontScale = fontScale
+        )
+    }
+
+    val strings = remember(language) { stringsFor(language) }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -112,10 +131,12 @@ fun SacXeDienTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = AppShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalAppStrings provides strings) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            shapes = AppShapes,
+            content = content
+        )
+    }
 }
