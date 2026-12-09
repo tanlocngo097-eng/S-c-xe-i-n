@@ -154,7 +154,7 @@ fun SacXeDienApp(
 
     LaunchedEffect(Unit) {
         if (!minSplashElapsed) {
-            delay(3000L)
+            delay(2750L)
             minSplashElapsed = true
         }
     }
@@ -170,7 +170,7 @@ fun SacXeDienApp(
 
     Crossfade(
         targetState = stage,
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = tween(durationMillis = 580),
         label = "app_root_transition"
     ) { currentStage ->
         when (currentStage) {
