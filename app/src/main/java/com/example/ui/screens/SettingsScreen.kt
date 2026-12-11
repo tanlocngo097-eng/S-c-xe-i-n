@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.AlertDialog
@@ -73,6 +75,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,10 +97,14 @@ import com.example.data.AlarmRingtone
 import com.example.data.AppFontChoice
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
+import com.example.data.BackgroundMusicTrack
 import com.example.data.ChargingEstimator
 import com.example.data.ChargingHabit
 import com.example.data.UsageIntensity
 import com.example.ui.ChargingUiState
+import com.example.ui.components.GameTourStepSpec
+import com.example.ui.components.TourTargetId
+import com.example.ui.components.tourTarget
 import com.example.ui.i18n.appStrings
 import kotlin.math.roundToInt
 
@@ -120,6 +127,9 @@ fun SettingsScreen(
     onToggleRingtonePreview: (AlarmRingtone) -> Unit,
     onStopRingtonePreview: () -> Unit,
     onToggleSilentAlarmMode: (Boolean) -> Unit,
+    onToggleBgm: (Boolean) -> Unit = {},
+    onSelectBgmTrack: (BackgroundMusicTrack) -> Unit = {},
+    onUpdateBgmVolume: (Float) -> Unit = {},
     onSelectCustomVoice: () -> Unit,
     onStartVoiceRecording: () -> Unit,
     onStopVoiceRecording: () -> Unit,
@@ -128,6 +138,9 @@ fun SettingsScreen(
     onToggleCustomVoicePreview: () -> Unit,
     onClearVoiceError: () -> Unit,
     onLogout: () -> Unit,
+    onReplayInteractiveTour: () -> Unit = {},
+    activeTourStep: GameTourStepSpec? = null,
+    onTourInteraction: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = appStrings
@@ -138,6 +151,14 @@ fun SettingsScreen(
     var showLogoutConfirmDialog by remember { mutableStateOf(false) }
     var micPermissionDenied by remember { mutableStateOf(false) }
     var isTextFontExpanded by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(activeTourStep) {
+        val scrollIdx = activeTourStep?.scrollIndex
+        if (activeTourStep != null && activeTourStep.requiredRoute == "settings" && scrollIdx != null) {
+            listState.animateScrollToItem(scrollIdx)
+        }
+    }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -182,6 +203,7 @@ fun SettingsScreen(
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 640.dp),
@@ -198,7 +220,12 @@ fun SettingsScreen(
 
             // 1. Clean Segmented Theme Selector
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tourTarget(TourTargetId.SETTINGS_APPEARANCE)
+                ) {
                     Text(
                         text = s.settingsAppearanceSection,
                         style = MaterialTheme.typography.labelLarge,
@@ -208,7 +235,10 @@ fun SettingsScreen(
                         AppThemeMode.entries.forEachIndexed { index, mode ->
                             SegmentedButton(
                                 selected = uiState.themeMode == mode,
-                                onClick = { onSelectThemeMode(mode) },
+                                onClick = {
+                                    onSelectThemeMode(mode)
+                                    onTourInteraction()
+                                },
                                 shape = SegmentedButtonDefaults.itemShape(
                                     index = index,
                                     count = AppThemeMode.entries.size
@@ -257,13 +287,17 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.large)
+                        .tourTarget(TourTargetId.SETTINGS_TEXT_FONT)
                         .testTag("settings_text_font_card")
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { isTextFontExpanded = !isTextFontExpanded }
+                                .clickable {
+                                    isTextFontExpanded = !isTextFontExpanded
+                                    onTourInteraction()
+                                }
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                                 .testTag("settings_text_font_toggle"),
                             verticalAlignment = Alignment.CenterVertically,
@@ -434,7 +468,9 @@ fun SettingsScreen(
                     Surface(
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tourTarget(TourTargetId.SETTINGS_VEHICLE_PROFILE)
                     ) {
                         Column {
                             SettingsListRow(
@@ -442,7 +478,10 @@ fun SettingsScreen(
                                 title = s.settingsNameTitle,
                                 subtitle = uiState.userName.ifBlank { s.settingsNameEmptySubtitle },
                                 testTag = "settings_name_row",
-                                onClick = { showNameDialog = true }
+                                onClick = {
+                                    onTourInteraction()
+                                    showNameDialog = true
+                                }
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -453,7 +492,10 @@ fun SettingsScreen(
                                 title = s.settingsScooterTitle,
                                 subtitle = uiState.selectedScooter.name,
                                 testTag = "settings_scooter_row",
-                                onClick = onChangeScooterClick
+                                onClick = {
+                                    onTourInteraction()
+                                    onChangeScooterClick()
+                                }
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -468,14 +510,194 @@ fun SettingsScreen(
                                     uiState.batteryHealth.effectiveCapacityWh
                                 ),
                                 testTag = "settings_battery_health_row",
-                                onClick = { showBatteryHealthSheet = true }
+                                onClick = {
+                                    onTourInteraction()
+                                    showBatteryHealthSheet = true
+                                }
                             )
                         }
                     }
                 }
             }
 
-            // 5. Sound, Silent Mode & Custom Voice Alarm
+            // 5. Modern Trap Background Music (3 selectable tracks + continuous toggle + volume)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = s.settingsBgmSection,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tourTarget(TourTargetId.SETTINGS_BGM_ROW)
+                            .testTag("settings_bgm_card")
+                    ) {
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onToggleBgm(!uiState.bgmEnabled)
+                                        onTourInteraction()
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .testTag("settings_bgm_row"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.GraphicEq,
+                                    contentDescription = null,
+                                    tint = if (uiState.bgmEnabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = s.settingsBgmToggleTitle,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = s.settingsBgmToggleSub,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = uiState.bgmEnabled,
+                                    onCheckedChange = { enabled ->
+                                        onToggleBgm(enabled)
+                                        onTourInteraction()
+                                    },
+                                    modifier = Modifier.testTag("settings_bgm_switch")
+                                )
+                            }
+
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+
+                            BackgroundMusicTrack.entries.forEachIndexed { idx, track ->
+                                val isTrackSelected = uiState.selectedBgmTrack == track
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onSelectBgmTrack(track)
+                                            onTourInteraction()
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 11.dp)
+                                        .testTag("bgm_track_${track.id}"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isTrackSelected) {
+                                            Icons.Filled.CheckCircle
+                                        } else {
+                                            Icons.Filled.RadioButtonUnchecked
+                                        },
+                                        contentDescription = null,
+                                        tint = if (isTrackSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = track.title(s.language),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = if (isTrackSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isTrackSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                        Text(
+                                            text = track.desc(s.language),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Filled.MusicNote,
+                                        contentDescription = null,
+                                        tint = if (isTrackSelected && uiState.bgmEnabled) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                        },
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                if (idx < BackgroundMusicTrack.entries.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = s.settingsBgmVolumeLabel,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "${(uiState.bgmVolume * 100f).roundToInt()}%",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Slider(
+                                    value = uiState.bgmVolume,
+                                    onValueChange = { vol ->
+                                        onUpdateBgmVolume(vol)
+                                        onTourInteraction()
+                                    },
+                                    valueRange = 0.05f..1.0f,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("settings_bgm_volume_slider")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 6. Sound, Silent Mode & Custom Voice Alarm
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -486,13 +708,18 @@ fun SettingsScreen(
                     Surface(
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tourTarget(TourTargetId.SETTINGS_SOUND_SECTION)
                     ) {
                         Column {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onToggleSilentAlarmMode(!uiState.silentAlarmMode) }
+                                    .clickable {
+                                        onToggleSilentAlarmMode(!uiState.silentAlarmMode)
+                                        onTourInteraction()
+                                    }
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                                     .testTag("settings_silent_alarm_row"),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -526,7 +753,10 @@ fun SettingsScreen(
                                 }
                                 Switch(
                                     checked = uiState.silentAlarmMode,
-                                    onCheckedChange = onToggleSilentAlarmMode,
+                                    onCheckedChange = { enabled ->
+                                        onToggleSilentAlarmMode(enabled)
+                                        onTourInteraction()
+                                    },
                                     modifier = Modifier.testTag("settings_silent_alarm_switch")
                                 )
                             }
@@ -545,7 +775,10 @@ fun SettingsScreen(
                                 title = s.settingsRingtoneSection,
                                 subtitle = soundRowSubtitle,
                                 testTag = "settings_ringtone_row",
-                                onClick = { showRingtoneSheet = true }
+                                onClick = {
+                                    onTourInteraction()
+                                    showRingtoneSheet = true
+                                }
                             )
                         }
                     }
@@ -563,7 +796,9 @@ fun SettingsScreen(
                     Surface(
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tourTarget(TourTargetId.SETTINGS_LOGOUT_ROW)
                     ) {
                         SettingsListRow(
                             icon = Icons.AutoMirrored.Filled.Logout,
@@ -575,6 +810,23 @@ fun SettingsScreen(
                             onClick = { showLogoutConfirmDialog = true }
                         )
                     }
+                }
+            }
+
+            // 7. Replay Interactive Tour
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SettingsListRow(
+                        icon = Icons.Filled.Explore,
+                        title = s.settingsReplayTourTitle,
+                        subtitle = s.settingsReplayTourSub,
+                        testTag = "settings_replay_tour_row",
+                        onClick = onReplayInteractiveTour
+                    )
                 }
             }
         }

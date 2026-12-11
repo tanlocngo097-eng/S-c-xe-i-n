@@ -30,6 +30,7 @@ data class PersistedAppState(
     val fontScale: Float = 1.0f,
     val tutorialCompleted: Boolean = false,
     val onboardingCompleted: Boolean = false,
+    val interactiveTourCompleted: Boolean = false,
     val userName: String = "",
     val batteryAgeYears: Float = 0f,
     val usageIntensity: UsageIntensity = UsageIntensity.MODERATE,
@@ -37,6 +38,9 @@ data class PersistedAppState(
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
     val selectedRingtoneId: String = AlarmRingtone.DIGITAL_BEEP.id,
     val silentAlarmMode: Boolean = false,
+    val bgmEnabled: Boolean = true,
+    val selectedBgmTrackId: String = BackgroundMusicTrack.NEON_PULSE.id,
+    val bgmVolume: Float = 0.40f,
     val selectedScooterId: String = VietnamScooterCatalog.defaultScooter.id,
     val selectedBatteryPackId: String = "main",
     val customChargerWatts: Int = 0, // 0 means use scooter default
@@ -61,6 +65,7 @@ class PreferencesRepository(private val context: Context) {
         val FONT_SCALE = floatPreferencesKey("font_scale")
         val TUTORIAL_COMPLETED = booleanPreferencesKey("tutorial_completed")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val INTERACTIVE_TOUR_COMPLETED = booleanPreferencesKey("interactive_tour_completed")
         val USER_NAME = stringPreferencesKey("user_name")
         val BATTERY_AGE_YEARS = floatPreferencesKey("battery_age_years")
         val USAGE_INTENSITY = stringPreferencesKey("usage_intensity")
@@ -68,6 +73,9 @@ class PreferencesRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SELECTED_RINGTONE_ID = stringPreferencesKey("selected_ringtone_id")
         val SILENT_ALARM_MODE = booleanPreferencesKey("silent_alarm_mode")
+        val BGM_ENABLED = booleanPreferencesKey("bgm_enabled")
+        val BGM_TRACK_ID = stringPreferencesKey("bgm_track_id")
+        val BGM_VOLUME = floatPreferencesKey("bgm_volume")
 
         val SELECTED_SCOOTER_ID = stringPreferencesKey("selected_scooter_id")
         val SELECTED_BATTERY_PACK_ID = stringPreferencesKey("selected_battery_pack_id")
@@ -95,6 +103,7 @@ class PreferencesRepository(private val context: Context) {
             fontScale = (prefs[Keys.FONT_SCALE] ?: 1.0f).coerceIn(0.85f, 1.30f),
             tutorialCompleted = prefs[Keys.TUTORIAL_COMPLETED] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            interactiveTourCompleted = prefs[Keys.INTERACTIVE_TOUR_COMPLETED] ?: false,
             userName = prefs[Keys.USER_NAME].orEmpty(),
             batteryAgeYears = prefs[Keys.BATTERY_AGE_YEARS] ?: 0f,
             usageIntensity = UsageIntensity.fromId(prefs[Keys.USAGE_INTENSITY]),
@@ -102,6 +111,9 @@ class PreferencesRepository(private val context: Context) {
             themeMode = AppThemeMode.fromId(prefs[Keys.THEME_MODE]),
             selectedRingtoneId = prefs[Keys.SELECTED_RINGTONE_ID] ?: AlarmRingtone.DIGITAL_BEEP.id,
             silentAlarmMode = prefs[Keys.SILENT_ALARM_MODE] ?: false,
+            bgmEnabled = prefs[Keys.BGM_ENABLED] ?: true,
+            selectedBgmTrackId = prefs[Keys.BGM_TRACK_ID] ?: BackgroundMusicTrack.NEON_PULSE.id,
+            bgmVolume = (prefs[Keys.BGM_VOLUME] ?: 0.40f).coerceIn(0f, 1f),
             selectedScooterId = prefs[Keys.SELECTED_SCOOTER_ID] ?: VietnamScooterCatalog.defaultScooter.id,
             selectedBatteryPackId = prefs[Keys.SELECTED_BATTERY_PACK_ID] ?: "main",
             customChargerWatts = prefs[Keys.CUSTOM_CHARGER_WATTS] ?: 0,
@@ -155,6 +167,18 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun completeInteractiveTour() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.INTERACTIVE_TOUR_COMPLETED] = true
+        }
+    }
+
+    suspend fun resetInteractiveTour() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.INTERACTIVE_TOUR_COMPLETED] = false
+        }
+    }
+
     suspend fun completeOnboarding(
         userName: String,
         scooterId: String,
@@ -165,6 +189,7 @@ class PreferencesRepository(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.TUTORIAL_COMPLETED] = true
             prefs[Keys.ONBOARDING_COMPLETED] = true
+            prefs[Keys.INTERACTIVE_TOUR_COMPLETED] = false
             prefs[Keys.USER_NAME] = userName.trim()
             prefs[Keys.SELECTED_SCOOTER_ID] = scooterId
             prefs[Keys.SELECTED_BATTERY_PACK_ID] = "main"
@@ -204,6 +229,24 @@ class PreferencesRepository(private val context: Context) {
     suspend fun updateSilentAlarmMode(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.SILENT_ALARM_MODE] = enabled
+        }
+    }
+
+    suspend fun updateBgmEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.BGM_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateBgmTrack(trackId: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.BGM_TRACK_ID] = trackId
+        }
+    }
+
+    suspend fun updateBgmVolume(volume: Float) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.BGM_VOLUME] = volume.coerceIn(0f, 1f)
         }
     }
 
@@ -291,6 +334,7 @@ class PreferencesRepository(private val context: Context) {
             prefs[Keys.LANGUAGE_SELECTED] = false
             prefs[Keys.TUTORIAL_COMPLETED] = false
             prefs[Keys.ONBOARDING_COMPLETED] = false
+            prefs[Keys.INTERACTIVE_TOUR_COMPLETED] = false
             prefs[Keys.USER_NAME] = ""
             prefs[Keys.BATTERY_AGE_YEARS] = 0f
             prefs[Keys.USAGE_INTENSITY] = UsageIntensity.MODERATE.id

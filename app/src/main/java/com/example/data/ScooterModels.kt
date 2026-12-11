@@ -215,6 +215,49 @@ enum class AlarmRingtone(
     }
 }
 
+enum class BackgroundMusicTrack(
+    val id: String,
+    val titleVi: String,
+    val titleEn: String,
+    val descVi: String,
+    val descEn: String,
+    @param:RawRes val rawResId: Int
+) {
+    NEON_PULSE(
+        id = "trap_neon",
+        titleVi = "Trap · Neon Pulse",
+        titleEn = "Trap · Neon Pulse",
+        descVi = "Nhịp Trap hiện đại 136 BPM · Bass 808 & Hi-hat cuốn hút",
+        descEn = "Modern 136 BPM Trap beat · Deep 808 & crisp hats",
+        rawResId = R.raw.bgm_trap_neon
+    ),
+    MIDNIGHT_DRIVE(
+        id = "trap_midnight",
+        titleVi = "Trap · Midnight Drive",
+        titleEn = "Trap · Midnight Drive",
+        descVi = "Trap êm dịu ban đêm 126 BPM · Thư giãn & sang trọng",
+        descEn = "Chill nocturnal 126 BPM Trap · Smooth & atmospheric",
+        rawResId = R.raw.bgm_trap_midnight
+    ),
+    CYBER_VOLT(
+        id = "trap_cyber",
+        titleVi = "Trap · Cyber Volt",
+        titleEn = "Trap · Cyber Volt",
+        descVi = "Trap năng lượng cao 142 BPM · Nhịp điện tử sắc nét",
+        descEn = "High-energy 142 BPM Trap · Sharp futuristic synth",
+        rawResId = R.raw.bgm_trap_cyber
+    );
+
+    fun title(lang: AppLanguage): String = if (lang == AppLanguage.EN) titleEn else titleVi
+    fun desc(lang: AppLanguage): String = if (lang == AppLanguage.EN) descEn else descVi
+
+    companion object {
+        fun fromId(id: String?): BackgroundMusicTrack {
+            return entries.find { it.id == id } ?: NEON_PULSE
+        }
+    }
+}
+
 data class BatteryPackOption(
     val id: String,
     val labelVi: String,

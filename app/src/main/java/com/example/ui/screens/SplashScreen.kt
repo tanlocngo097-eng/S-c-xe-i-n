@@ -29,9 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -67,61 +65,93 @@ private object SplashLuxuryPalette {
     val LuxurySubtitle = Color(0xFF96BFC4)
 }
 
+private class CachedCableGeometry {
+    var cachedW: Float = -1f
+    var cachedH: Float = -1f
+    val path: Path = Path()
+    val measure: PathMeasure = PathMeasure()
+    var totalLen: Float = 0f
+
+    fun ensureForSize(w: Float, h: Float) {
+        if (cachedW == w && cachedH == h) return
+        cachedW = w
+        cachedH = h
+        path.reset()
+        path.moveTo(0.230f * w, 0.404f * h)
+        path.cubicTo(
+            0.230f * w, 0.520f * h,
+            0.228f * w, 0.625f * h,
+            0.258f * w, 0.710f * h
+        )
+        path.cubicTo(
+            0.292f * w, 0.790f * h,
+            0.405f * w, 0.818f * h,
+            0.505f * w, 0.805f * h
+        )
+        path.cubicTo(
+            0.556f * w, 0.798f * h,
+            0.562f * w, 0.752f * h,
+            0.546f * w, 0.678f * h
+        )
+        path.cubicTo(
+            0.534f * w, 0.618f * h,
+            0.515f * w, 0.562f * h,
+            0.496f * w, 0.518f * h
+        )
+        measure.setPath(path, forceClosed = false)
+        totalLen = measure.length
+    }
+}
+
 @Composable
 fun SplashScreen(
     modifier: Modifier = Modifier
 ) {
     val s = appStrings
 
-    val logoReveal = remember { Animatable(0f) }
+    // Fully visible from frame 1 to cut out any dark front pause
+    val logoReveal = remember { Animatable(1f) }
     val cableSurge = remember { Animatable(0f) }
     val headlightIgnite = remember { Animatable(0f) }
     val headlightSettle = remember { Animatable(0f) }
-    val luxuryZoom = remember { Animatable(0.90f) }
-    val titleReveal = remember { Animatable(0f) }
+    val luxuryZoom = remember { Animatable(0.94f) }
+    val titleReveal = remember { Animatable(0.85f) }
 
     LaunchedEffect(Unit) {
         launch {
-            logoReveal.animateTo(
+            titleReveal.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
             )
         }
         launch {
             luxuryZoom.animateTo(
                 targetValue = 1.045f,
                 animationSpec = tween(
-                    durationMillis = 2750,
+                    durationMillis = 3000,
                     easing = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)
                 )
             )
         }
         launch {
-            delay(200L)
+            delay(40L)
             cableSurge.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = 1120,
-                    easing = CubicBezierEasing(0.35f, 0.0f, 0.18f, 1f)
+                    durationMillis = 1750,
+                    easing = CubicBezierEasing(0.32f, 0.05f, 0.22f, 1f)
                 )
             )
         }
         launch {
-            delay(1180L)
+            delay(1720L)
             headlightIgnite.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing)
             )
             headlightSettle.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 720, easing = LinearEasing)
-            )
-        }
-        launch {
-            delay(850L)
-            titleReveal.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing)
             )
         }
     }
@@ -148,7 +178,7 @@ fun SplashScreen(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width * 0.5f, size.height * 0.44f)
             val studioRadius = size.minDimension * 0.78f
-            val ambientBoost = 0.35f + 0.45f * logoReveal.value + 0.20f * headlightIgnite.value
+            val ambientBoost = 0.45f + 0.35f * logoReveal.value + 0.20f * headlightIgnite.value
 
             drawCircle(
                 brush = Brush.radialGradient(
@@ -164,7 +194,6 @@ fun SplashScreen(
                 radius = studioRadius
             )
 
-            // Subtle luxury horizon floor reflection beneath the scooter
             val floorCenter = Offset(size.width * 0.5f, size.height * 0.64f)
             drawCircle(
                 brush = Brush.radialGradient(
@@ -193,11 +222,14 @@ fun SplashScreen(
             Box(
                 modifier = Modifier
                     .size(logoSize)
-                    .scale(luxuryZoom.value)
-                    .alpha(logoReveal.value),
+                    .graphicsLayer {
+                        val z = luxuryZoom.value
+                        scaleX = z
+                        scaleY = z
+                        alpha = logoReveal.value
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                // Logo blended seamlessly into the dark backdrop with radial edge feathering
                 Image(
                     painter = painterResource(id = R.drawable.img_splash_logo),
                     contentDescription = s.splashLogoDesc,
@@ -219,42 +251,16 @@ fun SplashScreen(
                         }
                 )
 
-                // Precision neon cable surge + circular headlight ignition overlay
-                val cablePath = remember { Path() }
-                val cableMeasure = remember { PathMeasure() }
+                val cachedGeometry = remember { CachedCableGeometry() }
                 val activeSegment = remember { Path() }
                 val trailSegment = remember { Path() }
 
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
-
-                    // Build charging cord Bezier path calibrated to img_splash_logo
-                    cablePath.reset()
-                    cablePath.moveTo(0.230f * w, 0.404f * h)
-                    cablePath.cubicTo(
-                        0.230f * w, 0.520f * h,
-                        0.228f * w, 0.625f * h,
-                        0.258f * w, 0.710f * h
-                    )
-                    cablePath.cubicTo(
-                        0.292f * w, 0.790f * h,
-                        0.405f * w, 0.818f * h,
-                        0.505f * w, 0.805f * h
-                    )
-                    cablePath.cubicTo(
-                        0.556f * w, 0.798f * h,
-                        0.562f * w, 0.752f * h,
-                        0.546f * w, 0.678f * h
-                    )
-                    cablePath.cubicTo(
-                        0.534f * w, 0.618f * h,
-                        0.515f * w, 0.562f * h,
-                        0.496f * w, 0.518f * h
-                    )
-
-                    cableMeasure.setPath(cablePath, forceClosed = false)
-                    val totalLen = cableMeasure.length
+                    cachedGeometry.ensureForSize(w, h)
+                    val totalLen = cachedGeometry.totalLen
+                    val cableMeasure = cachedGeometry.measure
                     val p = cableSurge.value.coerceIn(0f, 1f)
 
                     // Wall charger status LED activation
@@ -283,22 +289,20 @@ fun SplashScreen(
                         val beamLength = totalLen * 0.36f
                         val beamStart = (headDist - beamLength).coerceAtLeast(0f)
 
-                        // Soft persistent energized cord after pulse passes
                         trailSegment.reset()
                         cableMeasure.getSegment(0f, headDist, trailSegment, startWithMoveTo = true)
-                        val cablePersistenceAlpha = (1f - headlightSettle.value * 0.45f).coerceIn(0.35f, 1f)
+                        val cablePersistenceAlpha = (1f - headlightSettle.value * 0.35f).coerceIn(0.45f, 1f)
                         drawPath(
                             path = trailSegment,
-                            color = SplashLuxuryPalette.NeonCyan.copy(alpha = 0.24f * cablePersistenceAlpha),
+                            color = SplashLuxuryPalette.NeonCyan.copy(alpha = 0.34f * cablePersistenceAlpha),
                             style = Stroke(
-                                width = w * 0.014f,
+                                width = w * 0.016f,
                                 cap = StrokeCap.Round,
                                 join = StrokeJoin.Round
                             ),
                             blendMode = BlendMode.Screen
                         )
 
-                        // High-intensity neon pulse beam
                         if (p < 0.995f) {
                             activeSegment.reset()
                             cableMeasure.getSegment(
@@ -309,7 +313,6 @@ fun SplashScreen(
                             )
                             val beamFade = if (p > 0.88f) ((1f - p) / 0.12f).coerceIn(0f, 1f) else 1f
 
-                            // Outer neon aura
                             drawPath(
                                 path = activeSegment,
                                 color = SplashLuxuryPalette.NeonCyan.copy(alpha = 0.48f * beamFade),
@@ -320,7 +323,6 @@ fun SplashScreen(
                                 ),
                                 blendMode = BlendMode.Screen
                             )
-                            // Mid electric cyan core
                             drawPath(
                                 path = activeSegment,
                                 color = SplashLuxuryPalette.ElectricAqua.copy(alpha = 0.88f * beamFade),
@@ -331,7 +333,6 @@ fun SplashScreen(
                                 ),
                                 blendMode = BlendMode.Screen
                             )
-                            // Inner white-hot filament
                             drawPath(
                                 path = activeSegment,
                                 color = SplashLuxuryPalette.PureFlare.copy(alpha = 0.95f * beamFade),
@@ -343,7 +344,6 @@ fun SplashScreen(
                                 blendMode = BlendMode.Screen
                             )
 
-                            // Leading comet flare
                             val headPos = cableMeasure.getPosition(headDist)
                             drawCircle(
                                 brush = Brush.radialGradient(
@@ -368,11 +368,8 @@ fun SplashScreen(
                     if (ignite > 0f) {
                         val headlightCenter = Offset(0.445f * w, 0.340f * h)
                         val baseRingRadius = 0.036f * w
-
-                        // Peak bloom during ignition, settling gracefully into steady luminous halo
                         val bloomStrength = (ignite * (1f - settle * 0.42f)).coerceIn(0f, 1f)
 
-                        // Soft radial headlight aura
                         val bloomRadius = w * (0.11f + 0.08f * ignite)
                         drawCircle(
                             brush = Brush.radialGradient(
@@ -389,7 +386,6 @@ fun SplashScreen(
                             blendMode = BlendMode.Screen
                         )
 
-                        // Expanding subtle luxury shockwave ring
                         if (settle < 0.98f) {
                             val waveProgress = (ignite * 0.55f + settle * 0.45f).coerceIn(0f, 1f)
                             val waveAlpha = ((1f - waveProgress) * 0.52f).coerceIn(0f, 1f)
@@ -402,7 +398,6 @@ fun SplashScreen(
                             )
                         }
 
-                        // Glowing circular halo headlight rim
                         drawCircle(
                             color = SplashLuxuryPalette.PureFlare.copy(alpha = 0.85f * bloomStrength),
                             radius = baseRingRadius,
@@ -416,14 +411,15 @@ fun SplashScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // VinFast-inspired luxury brand title + neon accent line reveal
+            // GPU-only animation for title reveal so zero layout pass happens per frame
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .alpha(titleReveal.value)
                     .graphicsLayer {
-                        translationY = (1f - titleReveal.value) * 18f
+                        val t = titleReveal.value
+                        alpha = t
+                        translationY = (1f - t) * 16f
                     }
             ) {
                 Text(
@@ -440,8 +436,11 @@ fun SplashScreen(
 
                 Box(
                     modifier = Modifier
-                        .width((120.dp * titleReveal.value.coerceAtLeast(0.05f)))
+                        .width(120.dp)
                         .height(2.dp)
+                        .graphicsLayer {
+                            scaleX = titleReveal.value.coerceAtLeast(0.02f)
+                        }
                         .background(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(

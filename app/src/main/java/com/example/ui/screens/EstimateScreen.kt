@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,6 +82,9 @@ import com.example.data.ElectricScooter
 import com.example.data.TimerPhase
 import com.example.ui.ChargingUiState
 import com.example.ui.components.CustomChargerPowerDialog
+import com.example.ui.components.GameTourStepSpec
+import com.example.ui.components.TourTargetId
+import com.example.ui.components.tourTarget
 import com.example.ui.i18n.appStrings
 import com.example.ui.theme.bannerStyle
 import java.util.Locale
@@ -97,17 +102,28 @@ fun EstimateScreen(
     onTargetPercentChange: (Int) -> Unit,
     onStartCountdownClick: () -> Unit,
     onOpenActiveTimerClick: () -> Unit,
+    activeTourStep: GameTourStepSpec? = null,
+    onTourInteraction: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = appStrings
     var showChargerDialog by remember { mutableStateOf(false) }
     var editingPercentField by remember { mutableStateOf<PercentEditTarget?>(null) }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(activeTourStep) {
+        val scrollIdx = activeTourStep?.scrollIndex
+        if (activeTourStep != null && activeTourStep.requiredRoute == "estimate" && scrollIdx != null) {
+            listState.animateScrollToItem(scrollIdx)
+        }
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 640.dp),
@@ -129,9 +145,16 @@ fun EstimateScreen(
                 CompactScooterChargerCard(
                     uiState = uiState,
                     onChangeScooterClick = onChangeScooterClick,
-                    onSelectBatteryPack = onSelectBatteryPack,
-                    onSelectChargerWatts = onSelectChargerWatts,
-                    onOpenCustomCharger = { showChargerDialog = true }
+                    onSelectBatteryPack = { packId ->
+                        onSelectBatteryPack(packId)
+                        onTourInteraction()
+                    },
+                    onSelectChargerWatts = { watts ->
+                        onSelectChargerWatts(watts)
+                        onTourInteraction()
+                    },
+                    onOpenCustomCharger = { showChargerDialog = true },
+                    modifier = Modifier.tourTarget(TourTargetId.ESTIMATE_SCOOTER_CARD)
                 )
             }
 
@@ -139,17 +162,25 @@ fun EstimateScreen(
                 StreamlinedBatteryRangeCard(
                     startPercent = uiState.startPercent,
                     targetPercent = uiState.targetPercent,
-                    onStartPercentChange = onStartPercentChange,
-                    onTargetPercentChange = onTargetPercentChange,
+                    onStartPercentChange = { pct ->
+                        onStartPercentChange(pct)
+                        onTourInteraction()
+                    },
+                    onTargetPercentChange = { pct ->
+                        onTargetPercentChange(pct)
+                        onTourInteraction()
+                    },
                     onEditStartClick = { editingPercentField = PercentEditTarget.START },
-                    onEditTargetClick = { editingPercentField = PercentEditTarget.TARGET }
+                    onEditTargetClick = { editingPercentField = PercentEditTarget.TARGET },
+                    modifier = Modifier.tourTarget(TourTargetId.ESTIMATE_BATTERY_RANGE)
                 )
             }
 
             item {
                 HeroEstimateActionCard(
                     uiState = uiState,
-                    onStartCountdownClick = onStartCountdownClick
+                    onStartCountdownClick = onStartCountdownClick,
+                    modifier = Modifier.tourTarget(TourTargetId.ESTIMATE_HERO_ACTION)
                 )
             }
 
@@ -334,7 +365,8 @@ private fun BrandHeroBannerCard(
 @Composable
 private fun HeroEstimateActionCard(
     uiState: ChargingUiState,
-    onStartCountdownClick: () -> Unit
+    onStartCountdownClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val s = appStrings
     val estimate = uiState.estimate
@@ -344,7 +376,7 @@ private fun HeroEstimateActionCard(
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("estimate_summary_card")
     ) {
@@ -726,7 +758,8 @@ private fun CompactScooterChargerCard(
     onChangeScooterClick: () -> Unit,
     onSelectBatteryPack: (String) -> Unit,
     onSelectChargerWatts: (Int) -> Unit,
-    onOpenCustomCharger: () -> Unit
+    onOpenCustomCharger: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val s = appStrings
     val scooter = uiState.selectedScooter
@@ -735,7 +768,7 @@ private fun CompactScooterChargerCard(
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("selected_scooter_card")
     ) {
@@ -888,13 +921,14 @@ private fun StreamlinedBatteryRangeCard(
     onStartPercentChange: (Int) -> Unit,
     onTargetPercentChange: (Int) -> Unit,
     onEditStartClick: () -> Unit,
-    onEditTargetClick: () -> Unit
+    onEditTargetClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val s = appStrings
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

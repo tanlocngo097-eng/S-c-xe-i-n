@@ -10,6 +10,7 @@ import com.example.data.AlarmRingtone
 import com.example.data.AppFontChoice
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
+import com.example.data.BackgroundMusicTrack
 import com.example.data.BatteryChemistry
 import com.example.data.BatteryHealthInfo
 import com.example.data.BatteryPackOption
@@ -41,6 +42,7 @@ data class ChargingUiState(
     val fontScale: Float = 1.0f,
     val tutorialCompleted: Boolean = false,
     val onboardingCompleted: Boolean = true,
+    val interactiveTourCompleted: Boolean = true,
     val userName: String = "",
     val batteryAgeYears: Float = 0f,
     val usageIntensity: UsageIntensity = UsageIntensity.MODERATE,
@@ -53,6 +55,9 @@ data class ChargingUiState(
     ),
     val selectedRingtone: AlarmRingtone = AlarmRingtone.DIGITAL_BEEP,
     val silentAlarmMode: Boolean = false,
+    val bgmEnabled: Boolean = false,
+    val selectedBgmTrack: BackgroundMusicTrack = BackgroundMusicTrack.NEON_PULSE,
+    val bgmVolume: Float = 0.40f,
     val isCustomVoiceSelected: Boolean = false,
     val hasCustomVoiceRecording: Boolean = false,
     val customVoiceDurationSeconds: Int = 0,
@@ -295,6 +300,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             fontScale = persisted.fontScale,
             tutorialCompleted = persisted.tutorialCompleted,
             onboardingCompleted = persisted.onboardingCompleted,
+            interactiveTourCompleted = persisted.interactiveTourCompleted,
             userName = persisted.userName,
             batteryAgeYears = persisted.batteryAgeYears,
             usageIntensity = persisted.usageIntensity,
@@ -303,6 +309,9 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             batteryHealth = batteryHealth,
             selectedRingtone = ringtone,
             silentAlarmMode = persisted.silentAlarmMode,
+            bgmEnabled = persisted.bgmEnabled,
+            selectedBgmTrack = BackgroundMusicTrack.fromId(persisted.selectedBgmTrackId),
+            bgmVolume = persisted.bgmVolume,
             isCustomVoiceSelected = isCustomVoiceSelected,
             hasCustomVoiceRecording = audioVoice.hasRecording,
             customVoiceDurationSeconds = audioVoice.savedDurationSec,
@@ -366,6 +375,18 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun completeInteractiveTour() {
+        viewModelScope.launch {
+            repository.completeInteractiveTour()
+        }
+    }
+
+    fun replayInteractiveTour() {
+        viewModelScope.launch {
+            repository.resetInteractiveTour()
+        }
+    }
+
     fun completeOnboarding(
         userName: String,
         scooterId: String,
@@ -409,6 +430,27 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
     fun selectRingtone(ringtone: AlarmRingtone) {
         viewModelScope.launch {
             repository.updateRingtone(ringtone.id)
+        }
+    }
+
+    fun updateBgmEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateBgmEnabled(enabled)
+        }
+    }
+
+    fun selectBgmTrack(track: BackgroundMusicTrack) {
+        viewModelScope.launch {
+            repository.updateBgmTrack(track.id)
+            if (!latestPersistedState.bgmEnabled) {
+                repository.updateBgmEnabled(true)
+            }
+        }
+    }
+
+    fun updateBgmVolume(volume: Float) {
+        viewModelScope.launch {
+            repository.updateBgmVolume(volume)
         }
     }
 

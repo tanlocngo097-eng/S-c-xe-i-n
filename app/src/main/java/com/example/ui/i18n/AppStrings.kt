@@ -214,7 +214,32 @@ data class AppStrings(
     val voiceMicDeniedError: String,
     val saveShortAction: String,
     val silentAlertShortLabel: String,
-    val customScooterSpecPrefix: (Int) -> String
+    val customScooterSpecPrefix: (Int) -> String,
+
+    // Interactive Game Walkthrough
+    val tourStepCounter: (Int, Int) -> String,
+    val tourSkip: String,
+    val tourBack: String,
+    val tourNext: String,
+    val tourFinish: String,
+    val tourActionDoneBadge: String,
+    val tourCatalogPausedHint: String,
+    val settingsReplayTourTitle: String,
+    val settingsReplayTourSub: String,
+    val settingsBgmSection: String,
+    val settingsBgmToggleTitle: String,
+    val settingsBgmToggleSub: String,
+    val settingsBgmVolumeLabel: String,
+    val tourVoiceToggleDesc: String,
+    val tourVoiceMutedDesc: String,
+    val tourIntroBadge: String,
+    val tourIntroTitle: String,
+    val tourIntroDesc: String,
+    val tourIntroStartButton: String,
+    val tourOutroBadge: String,
+    val tourOutroTitle: String,
+    val tourOutroDesc: String,
+    val gameTourSteps: List<GameTourStepText>
 ) {
     fun fontChoiceLabel(choice: AppFontChoice): String = when (language) {
         AppLanguage.VI -> when (choice) {
@@ -342,6 +367,14 @@ data class TutorialSlideText(
     val stepLabel: String,
     val title: String,
     val description: String
+)
+
+data class GameTourStepText(
+    val badge: String,
+    val title: String,
+    val description: String,
+    val actionHint: String,
+    val nextLabel: String? = null
 )
 
 private val VietnameseStrings = AppStrings(
@@ -569,7 +602,110 @@ private val VietnameseStrings = AppStrings(
     voiceMicDeniedError = "Bạn cần cấp quyền Micro để ghi âm giọng nói làm chuông báo rút sạc.",
     saveShortAction = "Lưu",
     silentAlertShortLabel = "Chỉ thông báo & rung (Tắt chuông)",
-    customScooterSpecPrefix = { wh -> "Tùy chỉnh · ${wh}Wh" }
+    customScooterSpecPrefix = { wh -> "Tùy chỉnh · ${wh}Wh" },
+
+    tourStepCounter = { cur, total -> "Bước $cur / $total" },
+    tourSkip = "Bỏ qua",
+    tourBack = "Quay lại",
+    tourNext = "Tiếp theo",
+    tourFinish = "Bắt đầu dùng app!",
+    tourActionDoneBadge = "Đã thao tác xong!",
+    tourCatalogPausedHint = "Chọn xong xe để quay lại hướng dẫn",
+    settingsReplayTourTitle = "Hướng dẫn từng bước",
+    settingsReplayTourSub = "Xem lại chỉ dẫn có giọng hướng dẫn từ Sạc xe đến Cài đặt",
+    settingsBgmSection = "Nhạc nền ứng dụng",
+    settingsBgmToggleTitle = "Phát nhạc nền Trap",
+    settingsBgmToggleSub = "Chạy liên tục nhẹ nhàng khi bạn mở app",
+    settingsBgmVolumeLabel = "Âm lượng nhạc nền",
+    tourVoiceToggleDesc = "Đang bật giọng hướng dẫn",
+    tourVoiceMutedDesc = "Đã tắt giọng hướng dẫn",
+    tourIntroBadge = "Mở đầu",
+    tourIntroTitle = "Chào mừng đến với Sạc Xe Điện!",
+    tourIntroDesc = "Ngay sau đây mình sẽ hướng dẫn nhanh từng thao tác chính trên ứng dụng để bạn sử dụng dễ dàng nhé.",
+    tourIntroStartButton = "Bắt đầu hướng dẫn",
+    tourOutroBadge = "Kết thúc",
+    tourOutroTitle = "Hướng dẫn hoàn tất!",
+    tourOutroDesc = "Chúc bạn sử dụng ứng dụng thật hiệu quả và bảo vệ pin xe luôn bền bỉ!",
+    gameTourSteps = listOf(
+        GameTourStepText(
+            badge = "Sạc xe",
+            title = "Mục Sạc xe",
+            description = "Trung tâm chọn xe, công suất sạc và tính giờ rút pin. Chạm tab Sạc xe hoặc Tiếp theo.",
+            actionHint = "Chạm tab Sạc xe"
+        ),
+        GameTourStepText(
+            badge = "Xe & Sạc",
+            title = "Chọn xe & Công suất sạc",
+            description = "Bấm Đổi xe hoặc chọn nhanh mức công suất đúng với bộ sạc bạn đang dùng.",
+            actionHint = "Có thể chạm trực tiếp"
+        ),
+        GameTourStepText(
+            badge = "Mức pin",
+            title = "Chỉnh mức pin muốn sạc",
+            description = "Kéo thanh trượt hoặc bấm 80% · Bền pin để đặt mức pin sạc mong muốn.",
+            actionHint = "Thử kéo hoặc bấm 80%"
+        ),
+        GameTourStepText(
+            badge = "Hẹn giờ",
+            title = "Lướt xuống để bấm đồng hồ sạc",
+            description = "Xem giờ đầy pin dự kiến rồi bấm \"Bắt đầu sạc & Đếm ngược\".",
+            actionHint = "Bấm Bắt đầu sạc hoặc Tiếp theo"
+        ),
+        GameTourStepText(
+            badge = "Đồng hồ",
+            title = "Chuyển qua mục Đồng hồ",
+            description = "Chạm tab Đồng hồ đang sáng để xem đếm ngược và báo rút sạc.",
+            actionHint = "Chạm tab Đồng hồ"
+        ),
+        GameTourStepText(
+            badge = "Đồng hồ",
+            title = "Chức năng của Đồng hồ",
+            description = "Xem % pin chạy trực tiếp, Tạm dừng, +5 phút, Hủy hẹn giờ, Đếm thử 5 giây và Thử chuông.",
+            actionHint = "Thử bấm hoặc nhấn Tiếp theo"
+        ),
+        GameTourStepText(
+            badge = "Cài đặt",
+            title = "Chuyển qua mục Cài đặt",
+            description = "Chạm tab Cài đặt đang sáng để tùy chỉnh giao diện, nhạc nền và âm báo.",
+            actionHint = "Chạm tab Cài đặt"
+        ),
+        GameTourStepText(
+            badge = "Giao diện",
+            title = "Giao diện Sáng / Tối",
+            description = "Chuyển nhanh chế độ Sáng, Tối hoặc Theo hệ thống.",
+            actionHint = "Thử chạm đổi màu ngay"
+        ),
+        GameTourStepText(
+            badge = "Chữ viết",
+            title = "Chỉnh cỡ chữ & Phông chữ",
+            description = "Mở thẻ này để kéo cỡ chữ (85% – 130%) và chọn phông chữ dễ đọc.",
+            actionHint = "Chạm thẻ để mở rộng"
+        ),
+        GameTourStepText(
+            badge = "Hồ sơ xe",
+            title = "Đổi tên, Đổi xe & Độ chai pin",
+            description = "Đổi tên, đổi xe hoặc chỉnh tuổi pin để app tính thời gian sạc chính xác.",
+            actionHint = "Chạm từng dòng để chỉnh"
+        ),
+        GameTourStepText(
+            badge = "Nhạc nền",
+            title = "Chọn 3 bản nhạc nền Trap",
+            description = "Bật/tắt nhạc nền chạy liên tục và chọn 1 trong 3 bản nhạc Trap hiện đại tại đây.",
+            actionHint = "Bấm chọn bản nhạc bạn thích!"
+        ),
+        GameTourStepText(
+            badge = "Âm báo",
+            title = "Tắt chuông, Nhạc & Ghi âm",
+            description = "Tắt nhạc chuông để chỉ rung, chọn nhạc báo hoặc tự ghi âm giọng nói của bạn.",
+            actionHint = "Chạm để thử âm thanh"
+        ),
+        GameTourStepText(
+            badge = "Hoàn tất",
+            title = "Đăng xuất tài khoản",
+            description = "Bấm tại đây khi muốn đặt lại hồ sơ và thiết lập mới từ đầu.",
+            actionHint = "Đã xong hướng dẫn!"
+        )
+    )
 )
 
 private val EnglishStrings = AppStrings(
@@ -797,7 +933,110 @@ private val EnglishStrings = AppStrings(
     voiceMicDeniedError = "Microphone permission is required to record a custom voice reminder.",
     saveShortAction = "Save",
     silentAlertShortLabel = "Notification & vibrate only (Muted)",
-    customScooterSpecPrefix = { wh -> "Custom · ${wh}Wh" }
+    customScooterSpecPrefix = { wh -> "Custom · ${wh}Wh" },
+
+    tourStepCounter = { cur, total -> "Step $cur / $total" },
+    tourSkip = "Skip",
+    tourBack = "Back",
+    tourNext = "Next",
+    tourFinish = "Start using app!",
+    tourActionDoneBadge = "Action completed!",
+    tourCatalogPausedHint = "Pick an EV to resume the guide",
+    settingsReplayTourTitle = "Step-by-Step Interactive Guide",
+    settingsReplayTourSub = "Replay the voice-guided walkthrough across all tabs",
+    settingsBgmSection = "Background Music",
+    settingsBgmToggleTitle = "Play Trap Background Music",
+    settingsBgmToggleSub = "Continuous modern beat while using the app",
+    settingsBgmVolumeLabel = "Music volume",
+    tourVoiceToggleDesc = "Voice guide enabled",
+    tourVoiceMutedDesc = "Voice guide muted",
+    tourIntroBadge = "Intro",
+    tourIntroTitle = "Welcome to EV Charge Timer!",
+    tourIntroDesc = "Here is a quick walkthrough of the main controls so you can manage charging with ease.",
+    tourIntroStartButton = "Start Guide",
+    tourOutroBadge = "Completed",
+    tourOutroTitle = "You're All Set!",
+    tourOutroDesc = "Wishing you smooth rides and long-lasting EV battery health!",
+    gameTourSteps = listOf(
+        GameTourStepText(
+            badge = "Charge",
+            title = "Charge Hub",
+            description = "Pick your EV, charger power, and estimate charging time. Tap Charge or Next.",
+            actionHint = "Tap Charge tab"
+        ),
+        GameTourStepText(
+            badge = "EV & Power",
+            title = "Select EV & Charger",
+            description = "Tap Switch EV or pick the charger wattage matching your adapter.",
+            actionHint = "Tap directly inside"
+        ),
+        GameTourStepText(
+            badge = "Battery %",
+            title = "Set Target Battery %",
+            description = "Slide or tap 80% · Longevity to choose your target charge.",
+            actionHint = "Try moving the slider"
+        ),
+        GameTourStepText(
+            badge = "Start Timer",
+            title = "Scroll Down to Start Timer",
+            description = "Check the unplug clock, then tap \"Start Charging & Timer\".",
+            actionHint = "Tap Start or Next"
+        ),
+        GameTourStepText(
+            badge = "Timer",
+            title = "Open the Timer Tab",
+            description = "Tap the glowing Timer icon to view countdown and alarm controls.",
+            actionHint = "Tap Timer tab"
+        ),
+        GameTourStepText(
+            badge = "Timer",
+            title = "Timer Controls",
+            description = "Track live %, Pause, +5 min, Cancel, or test sound with 5s Demo & Test alarm.",
+            actionHint = "Try a button or tap Next"
+        ),
+        GameTourStepText(
+            badge = "Settings",
+            title = "Open Settings",
+            description = "Tap Settings to customize theme, background music, and alerts.",
+            actionHint = "Tap Settings tab"
+        ),
+        GameTourStepText(
+            badge = "Theme",
+            title = "Light / Dark Mode",
+            description = "Switch between Light, Dark, or System appearance anytime.",
+            actionHint = "Tap to preview theme"
+        ),
+        GameTourStepText(
+            badge = "Text Size",
+            title = "Text Size & Font",
+            description = "Expand to scale text (85% – 130%) and switch font families.",
+            actionHint = "Tap card to expand"
+        ),
+        GameTourStepText(
+            badge = "Profile",
+            title = "Name, EV & Battery Age",
+            description = "Update your name, swap EVs, or adjust battery age for accurate estimates.",
+            actionHint = "Tap any row to edit"
+        ),
+        GameTourStepText(
+            badge = "Trap Music",
+            title = "3 Trap Background Tracks",
+            description = "Toggle continuous background music and choose from 3 modern Trap beats here.",
+            actionHint = "Tap a track to switch!"
+        ),
+        GameTourStepText(
+            badge = "Alerts",
+            title = "Mute, Ringtone & Voice",
+            description = "Mute ringtone for vibrate-only, pick an alarm, or record your own voice alert.",
+            actionHint = "Tap inside to customize"
+        ),
+        GameTourStepText(
+            badge = "Done",
+            title = "Log Out & Reset",
+            description = "Tap here anytime to reset your profile and start fresh.",
+            actionHint = "Guide complete!"
+        )
+    )
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

@@ -72,6 +72,8 @@ import com.example.alarm.AlarmPlayer
 import com.example.data.ChargingEstimator
 import com.example.data.TimerPhase
 import com.example.ui.ChargingUiState
+import com.example.ui.components.TourTargetId
+import com.example.ui.components.tourTarget
 import com.example.ui.i18n.appStrings
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -85,6 +87,7 @@ fun TimerScreen(
     onTestRing: () -> Unit,
     onDemoFiveSecCountdown: () -> Unit,
     onGoToEstimate: () -> Unit,
+    onTourInteraction: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = appStrings
@@ -130,8 +133,14 @@ fun TimerScreen(
                 notificationsPermitted = notificationsPermitted,
                 onEnableNotifications = ::requestOrOpenNotificationSettings,
                 onGoToEstimate = onGoToEstimate,
-                onDemoFiveSecCountdown = onDemoFiveSecCountdown,
-                onTestRing = onTestRing
+                onDemoFiveSecCountdown = {
+                    onTourInteraction()
+                    onDemoFiveSecCountdown()
+                },
+                onTestRing = {
+                    onTourInteraction()
+                    onTestRing()
+                }
             )
         } else {
             LazyColumn(
@@ -255,93 +264,131 @@ fun TimerScreen(
                 }
 
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tourTarget(TourTargetId.TIMER_CONTROLS_AREA)
                     ) {
-                        if (uiState.timerPhase == TimerPhase.RUNNING) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (uiState.timerPhase == TimerPhase.RUNNING) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        onTourInteraction()
+                                        onPause()
+                                    },
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(52.dp)
+                                        .testTag("pause_timer_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Pause,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 6.dp)
+                                    )
+                                    Text(s.timerPause)
+                                }
+                            } else {
+                                Button(
+                                    onClick = {
+                                        onTourInteraction()
+                                        onResume()
+                                    },
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(52.dp)
+                                        .testTag("resume_timer_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.PlayArrow,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 6.dp)
+                                    )
+                                    Text(s.timerResume)
+                                }
+                            }
+
                             FilledTonalButton(
-                                onClick = onPause,
+                                onClick = {
+                                    onTourInteraction()
+                                    onAddFiveMinutes()
+                                },
                                 shape = MaterialTheme.shapes.medium,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(52.dp)
-                                    .testTag("pause_timer_button")
+                                    .testTag("add_5m_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Pause,
+                                    imageVector = Icons.Filled.AddAlarm,
                                     contentDescription = null,
                                     modifier = Modifier.padding(end = 6.dp)
                                 )
-                                Text(s.timerPause)
+                                Text(s.timerAdd5m)
                             }
-                        } else {
-                            Button(
-                                onClick = onResume,
-                                shape = MaterialTheme.shapes.medium,
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    onTourInteraction()
+                                    onCancel()
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp)
-                                    .testTag("resume_timer_button")
+                                    .height(48.dp)
+                                    .testTag("cancel_timer_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.PlayArrow,
+                                    imageVector = Icons.Filled.Cancel,
                                     contentDescription = null,
-                                    modifier = Modifier.padding(end = 6.dp)
+                                    modifier = Modifier
+                                        .padding(end = 6.dp)
+                                        .size(18.dp)
                                 )
-                                Text(s.timerResume)
+                                Text(
+                                    text = s.timerCancel,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                        }
 
-                        FilledTonalButton(
-                            onClick = onAddFiveMinutes,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .testTag("add_5m_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.AddAlarm,
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 6.dp)
-                            )
-                            Text(s.timerAdd5m)
-                        }
-                    }
-                }
-
-                item {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onCancel,
-                            modifier = Modifier
-                                .height(48.dp)
-                                .testTag("cancel_timer_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Cancel,
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 6.dp)
-                            )
-                            Text(s.timerCancel)
-                        }
-
-                        OutlinedButton(
-                            onClick = onTestRing,
-                            modifier = Modifier
-                                .height(48.dp)
-                                .testTag("test_ring_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.NotificationsActive,
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 6.dp)
-                            )
-                            Text(s.timerTestRing)
+                            OutlinedButton(
+                                onClick = {
+                                    onTourInteraction()
+                                    onTestRing()
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("test_ring_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.NotificationsActive,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(end = 6.dp)
+                                        .size(18.dp)
+                                )
+                                Text(
+                                    text = s.timerTestRing,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -521,42 +568,63 @@ private fun IdleTimerState(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Button(
-            onClick = onGoToEstimate,
-            shape = MaterialTheme.shapes.large,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .tourTarget(TourTargetId.TIMER_CONTROLS_AREA),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(s.timerGoEstimate)
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(
-                onClick = onDemoFiveSecCountdown,
+            Button(
+                onClick = onGoToEstimate,
+                shape = MaterialTheme.shapes.large,
                 modifier = Modifier
-                    .height(48.dp)
-                    .testTag("demo_5s_button")
+                    .fillMaxWidth()
+                    .height(54.dp)
             ) {
-                Text(s.timerDemo5s)
+                Text(s.timerGoEstimate)
             }
-            OutlinedButton(
-                onClick = onTestRing,
-                modifier = Modifier
-                    .height(48.dp)
-                    .testTag("idle_test_ring_button")
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.NotificationsActive,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 6.dp)
-                )
-                Text(s.timerTestRing)
+                OutlinedButton(
+                    onClick = onDemoFiveSecCountdown,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("demo_5s_button")
+                ) {
+                    Text(
+                        text = s.timerDemo5s,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = onTestRing,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("idle_test_ring_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.NotificationsActive,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .size(18.dp)
+                    )
+                    Text(
+                        text = s.timerTestRing,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
