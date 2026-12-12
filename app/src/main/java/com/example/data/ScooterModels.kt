@@ -223,28 +223,12 @@ enum class BackgroundMusicTrack(
     val descEn: String,
     @param:RawRes val rawResId: Int
 ) {
-    NEON_PULSE(
-        id = "trap_neon",
-        titleVi = "Trap · Neon Pulse",
-        titleEn = "Trap · Neon Pulse",
-        descVi = "Nhịp Trap hiện đại 136 BPM · Bass 808 & Hi-hat cuốn hút",
-        descEn = "Modern 136 BPM Trap beat · Deep 808 & crisp hats",
-        rawResId = R.raw.bgm_trap_neon
-    ),
-    MIDNIGHT_DRIVE(
-        id = "trap_midnight",
-        titleVi = "Trap · Midnight Drive",
-        titleEn = "Trap · Midnight Drive",
-        descVi = "Trap êm dịu ban đêm 126 BPM · Thư giãn & sang trọng",
-        descEn = "Chill nocturnal 126 BPM Trap · Smooth & atmospheric",
-        rawResId = R.raw.bgm_trap_midnight
-    ),
     CYBER_VOLT(
         id = "trap_cyber",
-        titleVi = "Trap · Cyber Volt",
-        titleEn = "Trap · Cyber Volt",
-        descVi = "Trap năng lượng cao 142 BPM · Nhịp điện tử sắc nét",
-        descEn = "High-energy 142 BPM Trap · Sharp futuristic synth",
+        titleVi = "Nhạc nền Trap 142 BPM",
+        titleEn = "Trap 142 BPM (Built-in)",
+        descVi = "Cyber Volt có sẵn · Nhịp điện tử hiện đại",
+        descEn = "Built-in Cyber Volt beat · Sharp modern synth",
         rawResId = R.raw.bgm_trap_cyber
     );
 
@@ -252,8 +236,10 @@ enum class BackgroundMusicTrack(
     fun desc(lang: AppLanguage): String = if (lang == AppLanguage.EN) descEn else descVi
 
     companion object {
+        const val CUSTOM_BGM_ID = "custom_bgm"
+
         fun fromId(id: String?): BackgroundMusicTrack {
-            return entries.find { it.id == id } ?: NEON_PULSE
+            return entries.find { it.id == id } ?: CYBER_VOLT
         }
     }
 }
@@ -262,22 +248,19 @@ data class BatteryPackOption(
     val id: String,
     val labelVi: String,
     val capacityWh: Int,
-    val specLabel: String
+    val specLabel: String,
+    val labelEn: String = labelVi
 ) {
     fun label(lang: AppLanguage): String {
-        if (lang == AppLanguage.VI) return labelVi
-        return when (id) {
-            "main" -> "Main battery (floor)"
-            "aux" -> "Aux battery (trunk)"
-            else -> labelVi
-        }
+        return if (lang == AppLanguage.EN) labelEn else labelVi
     }
 }
 
 data class DualBatteryConfig(
     val packs: List<BatteryPackOption>,
     val chargesSimultaneously: Boolean,
-    val noteVi: String
+    val noteVi: String,
+    val noteEn: String = ""
 )
 
 data class ElectricScooter(
@@ -292,7 +275,12 @@ data class ElectricScooter(
     val isStudent16Plus: Boolean = false,
     val isEbike: Boolean = false,
     val isCustom: Boolean = false,
-    val dualBatteryConfig: DualBatteryConfig? = null
+    val dualBatteryConfig: DualBatteryConfig? = null,
+    val nameEn: String = name
 ) {
     val capacityKwh: Double get() = batteryCapacityWh / 1000.0
+
+    fun displayName(lang: AppLanguage): String {
+        return if (lang == AppLanguage.EN) nameEn else name
+    }
 }

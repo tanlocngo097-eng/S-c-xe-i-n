@@ -267,11 +267,11 @@ fun GameTourOverlay(
         ),
         label = "pulse_fraction"
     )
-    val handBobPx by infiniteTransition.animateFloat(
-        initialValue = -4f,
-        targetValue = 6f,
+    val handBobDp by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 7f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "hand_bob"
@@ -650,14 +650,20 @@ fun GameTourOverlay(
 
                 if (hasValidTarget) {
                     val badgeSizePx = with(density) { 40.dp.toPx() }
+                    val edgePadPx = with(density) { 16.dp.toPx() }
+                    val vPadPx = with(density) { 12.dp.toPx() }
+                    val gapPx = with(density) { 6.dp.toPx() }
+                    val bobPx = with(density) { handBobDp.dp.toPx() }
                     val indicatorX = (cutoutRect.center.x - badgeSizePx / 2f)
-                        .coerceIn(with(density) { 16.dp.toPx() }, containerWidthPx - badgeSizePx - with(density) { 16.dp.toPx() })
+                        .coerceIn(edgePadPx, containerWidthPx - badgeSizePx - edgePadPx)
                     val indicatorY = if (placeCardAtTop) {
-                        (cutoutRect.top - badgeSizePx - with(density) { 6.dp.toPx() } + handBobPx)
-                            .coerceAtLeast(with(density) { 12.dp.toPx() })
+                        // Positioned above the target: bob downward toward cutoutRect.top and rotate 180°
+                        (cutoutRect.top - badgeSizePx - gapPx - with(density) { 7.dp.toPx() } + bobPx)
+                            .coerceAtLeast(vPadPx)
                     } else {
-                        (cutoutRect.bottom + with(density) { 6.dp.toPx() } + handBobPx)
-                            .coerceAtMost(containerHeightPx - badgeSizePx - with(density) { 12.dp.toPx() })
+                        // Positioned below the target: bob upward toward cutoutRect.bottom (default upward hand)
+                        (cutoutRect.bottom + gapPx + with(density) { 7.dp.toPx() } - bobPx)
+                            .coerceAtMost(containerHeightPx - badgeSizePx - vPadPx)
                     }
 
                     Surface(
@@ -673,7 +679,11 @@ fun GameTourOverlay(
                             Icon(
                                 imageVector = Icons.Filled.TouchApp,
                                 contentDescription = null,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer {
+                                        rotationZ = if (placeCardAtTop) 180f else 0f
+                                    }
                             )
                         }
                     }

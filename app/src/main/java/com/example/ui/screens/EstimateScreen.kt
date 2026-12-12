@@ -798,7 +798,7 @@ private fun CompactScooterChargerCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = scooter.name,
+                        text = scooter.displayName(s.language),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -863,7 +863,7 @@ private fun CompactScooterChargerCard(
                     }
                 } else {
                     Text(
-                        text = "${s.dualBatterySimultaneousPrefix}${s.localizeDualNote(dualConfig.noteVi)}",
+                        text = "${s.dualBatterySimultaneousPrefix}${s.localizeDualNote(dualConfig.noteVi, dualConfig.noteEn)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.testTag("dual_battery_section")

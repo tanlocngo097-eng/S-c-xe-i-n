@@ -95,6 +95,8 @@ fun CatalogScreen(
                 val searchable = buildString {
                     append(scooter.name)
                     append(' ')
+                    append(scooter.nameEn)
+                    append(' ')
                     append(scooter.brand.displayName)
                     append(' ')
                     append(scooter.brand.displayNameEn)
@@ -388,7 +390,7 @@ private fun ScooterCatalogCard(
                 }
 
                 Text(
-                    text = scooter.name,
+                    text = scooter.displayName(s.language),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

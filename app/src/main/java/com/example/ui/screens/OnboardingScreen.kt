@@ -323,7 +323,7 @@ fun OnboardingScreen(
                                             }
                                         }
                                         Text(
-                                            text = scooter.name,
+                                            text = scooter.displayName(s.language),
                                             style = MaterialTheme.typography.labelLarge,
                                             maxLines = 2
                                         )

@@ -39,7 +39,8 @@ data class PersistedAppState(
     val selectedRingtoneId: String = AlarmRingtone.DIGITAL_BEEP.id,
     val silentAlarmMode: Boolean = false,
     val bgmEnabled: Boolean = true,
-    val selectedBgmTrackId: String = BackgroundMusicTrack.NEON_PULSE.id,
+    val selectedBgmTrackId: String = BackgroundMusicTrack.CYBER_VOLT.id,
+    val customBgmName: String = "",
     val bgmVolume: Float = 0.40f,
     val selectedScooterId: String = VietnamScooterCatalog.defaultScooter.id,
     val selectedBatteryPackId: String = "main",
@@ -75,6 +76,7 @@ class PreferencesRepository(private val context: Context) {
         val SILENT_ALARM_MODE = booleanPreferencesKey("silent_alarm_mode")
         val BGM_ENABLED = booleanPreferencesKey("bgm_enabled")
         val BGM_TRACK_ID = stringPreferencesKey("bgm_track_id")
+        val CUSTOM_BGM_NAME = stringPreferencesKey("custom_bgm_name")
         val BGM_VOLUME = floatPreferencesKey("bgm_volume")
 
         val SELECTED_SCOOTER_ID = stringPreferencesKey("selected_scooter_id")
@@ -112,7 +114,8 @@ class PreferencesRepository(private val context: Context) {
             selectedRingtoneId = prefs[Keys.SELECTED_RINGTONE_ID] ?: AlarmRingtone.DIGITAL_BEEP.id,
             silentAlarmMode = prefs[Keys.SILENT_ALARM_MODE] ?: false,
             bgmEnabled = prefs[Keys.BGM_ENABLED] ?: true,
-            selectedBgmTrackId = prefs[Keys.BGM_TRACK_ID] ?: BackgroundMusicTrack.NEON_PULSE.id,
+            selectedBgmTrackId = prefs[Keys.BGM_TRACK_ID] ?: BackgroundMusicTrack.CYBER_VOLT.id,
+            customBgmName = prefs[Keys.CUSTOM_BGM_NAME].orEmpty(),
             bgmVolume = (prefs[Keys.BGM_VOLUME] ?: 0.40f).coerceIn(0f, 1f),
             selectedScooterId = prefs[Keys.SELECTED_SCOOTER_ID] ?: VietnamScooterCatalog.defaultScooter.id,
             selectedBatteryPackId = prefs[Keys.SELECTED_BATTERY_PACK_ID] ?: "main",
@@ -241,6 +244,12 @@ class PreferencesRepository(private val context: Context) {
     suspend fun updateBgmTrack(trackId: String) {
         context.dataStore.edit { prefs ->
             prefs[Keys.BGM_TRACK_ID] = trackId
+        }
+    }
+
+    suspend fun updateCustomBgmName(name: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CUSTOM_BGM_NAME] = name
         }
     }
 

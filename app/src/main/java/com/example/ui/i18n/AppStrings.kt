@@ -227,9 +227,18 @@ data class AppStrings(
     val settingsReplayTourTitle: String,
     val settingsReplayTourSub: String,
     val settingsBgmSection: String,
+    val settingsBgmCardTitle: String,
+    val settingsBgmOnPrefix: String,
+    val settingsBgmOffSummary: String,
     val settingsBgmToggleTitle: String,
     val settingsBgmToggleSub: String,
     val settingsBgmVolumeLabel: String,
+    val settingsBgmCustomTitle: String,
+    val settingsBgmCustomUploadCta: String,
+    val settingsBgmCustomEmptySub: String,
+    val settingsBgmCustomSavedSub: (String) -> String,
+    val settingsBgmCustomImporting: String,
+    val settingsBgmCustomChangeAction: String,
     val tourVoiceToggleDesc: String,
     val tourVoiceMutedDesc: String,
     val tourIntroBadge: String,
@@ -354,8 +363,9 @@ data class AppStrings(
             .replace("Bình", "Battery")
     }
 
-    fun localizeDualNote(rawVi: String): String {
+    fun localizeDualNote(rawVi: String, rawEn: String = ""): String {
         if (language == AppLanguage.VI) return rawVi
+        if (rawEn.isNotBlank()) return rawEn
         return when {
             rawVi.contains("đồng thời") -> "Charges both Lithium batteries simultaneously through the bike port."
             else -> "Uses 1 standard charger; charge one battery pack at a time."
@@ -614,9 +624,18 @@ private val VietnameseStrings = AppStrings(
     settingsReplayTourTitle = "Hướng dẫn từng bước",
     settingsReplayTourSub = "Xem lại chỉ dẫn có giọng hướng dẫn từ Sạc xe đến Cài đặt",
     settingsBgmSection = "Nhạc nền ứng dụng",
-    settingsBgmToggleTitle = "Phát nhạc nền Trap",
+    settingsBgmCardTitle = "Nhạc nền",
+    settingsBgmOnPrefix = "Đang bật",
+    settingsBgmOffSummary = "Đang tắt · Chạm để mở tùy chọn",
+    settingsBgmToggleTitle = "Phát nhạc nền",
     settingsBgmToggleSub = "Chạy liên tục nhẹ nhàng khi bạn mở app",
     settingsBgmVolumeLabel = "Âm lượng nhạc nền",
+    settingsBgmCustomTitle = "Nhạc của bạn (Video / Âm thanh)",
+    settingsBgmCustomUploadCta = "Tải Video hoặc Âm thanh lên",
+    settingsBgmCustomEmptySub = "Chọn tệp nhạc (.mp3, .m4a...) hoặc video (.mp4...) từ máy để làm nhạc nền",
+    settingsBgmCustomSavedSub = { durationStr -> "Tệp của bạn · $durationStr · Phát lặp liên tục" },
+    settingsBgmCustomImporting = "Đang tách & tải âm thanh từ tệp...",
+    settingsBgmCustomChangeAction = "Đổi tệp",
     tourVoiceToggleDesc = "Đang bật giọng hướng dẫn",
     tourVoiceMutedDesc = "Đã tắt giọng hướng dẫn",
     tourIntroBadge = "Mở đầu",
@@ -689,9 +708,9 @@ private val VietnameseStrings = AppStrings(
         ),
         GameTourStepText(
             badge = "Nhạc nền",
-            title = "Chọn 3 bản nhạc nền Trap",
-            description = "Bật/tắt nhạc nền chạy liên tục và chọn 1 trong 3 bản nhạc Trap hiện đại tại đây.",
-            actionHint = "Bấm chọn bản nhạc bạn thích!"
+            title = "Thẻ Nhạc nền ứng dụng",
+            description = "Bấm vào thẻ Nhạc nền để mở rộng, bật nhạc Trap 142 BPM hoặc tự tải tệp âm thanh, video yêu thích.",
+            actionHint = "Chạm thẻ để mở rộng"
         ),
         GameTourStepText(
             badge = "Âm báo",
@@ -945,9 +964,18 @@ private val EnglishStrings = AppStrings(
     settingsReplayTourTitle = "Step-by-Step Interactive Guide",
     settingsReplayTourSub = "Replay the voice-guided walkthrough across all tabs",
     settingsBgmSection = "Background Music",
-    settingsBgmToggleTitle = "Play Trap Background Music",
-    settingsBgmToggleSub = "Continuous modern beat while using the app",
+    settingsBgmCardTitle = "Background Music",
+    settingsBgmOnPrefix = "On",
+    settingsBgmOffSummary = "Off · Tap to expand",
+    settingsBgmToggleTitle = "Play Background Music",
+    settingsBgmToggleSub = "Continuous music while using the app",
     settingsBgmVolumeLabel = "Music volume",
+    settingsBgmCustomTitle = "Your Music (Video / Audio)",
+    settingsBgmCustomUploadCta = "Upload Video or Audio File",
+    settingsBgmCustomEmptySub = "Pick any audio (.mp3, .m4a...) or video (.mp4...) file from your device",
+    settingsBgmCustomSavedSub = { durationStr -> "Your file · $durationStr · Loops continuously" },
+    settingsBgmCustomImporting = "Extracting & loading audio...",
+    settingsBgmCustomChangeAction = "Change file",
     tourVoiceToggleDesc = "Voice guide enabled",
     tourVoiceMutedDesc = "Voice guide muted",
     tourIntroBadge = "Intro",
@@ -1019,10 +1047,10 @@ private val EnglishStrings = AppStrings(
             actionHint = "Tap any row to edit"
         ),
         GameTourStepText(
-            badge = "Trap Music",
-            title = "3 Trap Background Tracks",
-            description = "Toggle continuous background music and choose from 3 modern Trap beats here.",
-            actionHint = "Tap a track to switch!"
+            badge = "Music",
+            title = "Background Music",
+            description = "Tap Background Music to expand, toggle the 142 BPM Trap beat, or upload your own audio or video file.",
+            actionHint = "Tap card to expand"
         ),
         GameTourStepText(
             badge = "Alerts",

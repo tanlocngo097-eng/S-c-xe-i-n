@@ -1,10 +1,12 @@
 package com.example.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alarm.AlarmPlayer
 import com.example.alarm.ChargingAlarmScheduler
+import com.example.alarm.CustomBgmManager
 import com.example.alarm.VoiceRecorderManager
 import com.example.data.AlarmRingtone
 import com.example.data.AppFontChoice
@@ -56,7 +58,14 @@ data class ChargingUiState(
     val selectedRingtone: AlarmRingtone = AlarmRingtone.DIGITAL_BEEP,
     val silentAlarmMode: Boolean = false,
     val bgmEnabled: Boolean = false,
-    val selectedBgmTrack: BackgroundMusicTrack = BackgroundMusicTrack.NEON_PULSE,
+    val selectedBgmTrack: BackgroundMusicTrack = BackgroundMusicTrack.CYBER_VOLT,
+    val isCustomBgmSelected: Boolean = false,
+    val hasCustomBgm: Boolean = false,
+    val customBgmName: String = "",
+    val customBgmDurationSeconds: Int = 0,
+    val customBgmVersion: Long = 0L,
+    val isImportingCustomBgm: Boolean = false,
+    val customBgmError: String? = null,
     val bgmVolume: Float = 0.40f,
     val isCustomVoiceSelected: Boolean = false,
     val hasCustomVoiceRecording: Boolean = false,
@@ -134,6 +143,14 @@ private data class AudioAndVoiceState(
     val recorderError: String?
 )
 
+private data class CustomBgmStatus(
+    val hasCustom: Boolean,
+    val durationSec: Int,
+    val version: Long,
+    val isImporting: Boolean,
+    val error: String?
+)
+
 class ChargingViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = PreferencesRepository(application)
@@ -142,6 +159,8 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
     private val currentTimeMillisFlow = MutableStateFlow(System.currentTimeMillis())
     private val searchQueryFlow = MutableStateFlow("")
     private val brandFilterFlow = MutableStateFlow<EvBrand?>(null)
+    private val isImportingBgmFlow = MutableStateFlow(false)
+    private val customBgmErrorFlow = MutableStateFlow<String?>(null)
 
     @Volatile
     private var latestPersistedState: PersistedAppState = PersistedAppState()
@@ -176,13 +195,30 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         voice.copy(isRinging = ringing, previewId = previewId)
     }
 
+    private val customBgmFlow = combine(
+        CustomBgmManager.hasCustomMedia,
+        CustomBgmManager.savedDurationSeconds,
+        CustomBgmManager.fileVersion,
+        isImportingBgmFlow,
+        customBgmErrorFlow
+    ) { hasCustom, durationSec, version, importing, err ->
+        CustomBgmStatus(
+            hasCustom = hasCustom,
+            durationSec = durationSec,
+            version = version,
+            isImporting = importing,
+            error = err
+        )
+    }
+
     val uiState: StateFlow<ChargingUiState> = combine(
         repository.stateFlow.onEach { latestPersistedState = it },
         audioFlow,
+        customBgmFlow,
         currentTimeMillisFlow,
         filterFlow
-    ) { persisted, audioVoice, nowMs, (query, brandFilter) ->
-        buildUiState(persisted, audioVoice, nowMs, query, brandFilter)
+    ) { persisted, audioVoice, customBgm, nowMs, (query, brandFilter) ->
+        buildUiState(persisted, audioVoice, customBgm, nowMs, query, brandFilter)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -192,6 +228,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
     init {
         AlarmPlayer.ensureNotificationChannel(appContext)
         VoiceRecorderManager.refreshSavedStatus(appContext)
+        CustomBgmManager.refreshSavedStatus(appContext)
         startTickerLoop()
     }
 
@@ -210,7 +247,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
                     val allScooters = persisted.customScooters + VietnamScooterCatalog.builtInScooters
                     val selected = allScooters.find { it.id == persisted.selectedScooterId }
                         ?: VietnamScooterCatalog.defaultScooter
-                    val scooterName = persisted.timerScooterName.ifBlank { selected.name }
+                    val scooterName = persisted.timerScooterName.ifBlank { selected.displayName(persisted.language) }
                     val ringtone = AlarmRingtone.fromId(persisted.selectedRingtoneId)
                     val useCustomVoice = persisted.selectedRingtoneId == AlarmRingtone.CUSTOM_VOICE_ID
                     triggerAlarmCompletion(
@@ -230,6 +267,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
     private fun buildUiState(
         persisted: PersistedAppState,
         audioVoice: AudioAndVoiceState,
+        customBgm: CustomBgmStatus,
         nowMs: Long,
         query: String,
         brandFilter: EvBrand?
@@ -291,6 +329,8 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         val ringtone = AlarmRingtone.fromId(persisted.selectedRingtoneId)
         val isCustomVoiceSelected = persisted.selectedRingtoneId == AlarmRingtone.CUSTOM_VOICE_ID &&
             audioVoice.hasRecording
+        val isCustomBgmSelected = persisted.selectedBgmTrackId == BackgroundMusicTrack.CUSTOM_BGM_ID &&
+            customBgm.hasCustom
 
         return ChargingUiState(
             isLoaded = true,
@@ -311,6 +351,13 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             silentAlarmMode = persisted.silentAlarmMode,
             bgmEnabled = persisted.bgmEnabled,
             selectedBgmTrack = BackgroundMusicTrack.fromId(persisted.selectedBgmTrackId),
+            isCustomBgmSelected = isCustomBgmSelected,
+            hasCustomBgm = customBgm.hasCustom,
+            customBgmName = persisted.customBgmName,
+            customBgmDurationSeconds = customBgm.durationSec,
+            customBgmVersion = customBgm.version,
+            isImportingCustomBgm = customBgm.isImporting,
+            customBgmError = customBgm.error,
             bgmVolume = persisted.bgmVolume,
             isCustomVoiceSelected = isCustomVoiceSelected,
             hasCustomVoiceRecording = audioVoice.hasRecording,
@@ -334,7 +381,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             remainingSeconds = remainingSec,
             totalDurationSeconds = persisted.timerTotalDurationSec,
             timerEndEpochMs = persisted.timerEndEpochMs,
-            timerScooterName = persisted.timerScooterName.ifBlank { selected.name },
+            timerScooterName = persisted.timerScooterName.ifBlank { selected.displayName(persisted.language) },
             timerStartPercent = persisted.timerStartPercent,
             timerTargetPercent = persisted.timerTargetPercent,
             isAlarmRinging = effectivePhase == TimerPhase.RINGING,
@@ -440,12 +487,63 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun selectBgmTrack(track: BackgroundMusicTrack) {
+        customBgmErrorFlow.value = null
         viewModelScope.launch {
             repository.updateBgmTrack(track.id)
             if (!latestPersistedState.bgmEnabled) {
                 repository.updateBgmEnabled(true)
             }
         }
+    }
+
+    fun selectCustomBgm() {
+        if (!CustomBgmManager.hasCustomMedia.value) return
+        customBgmErrorFlow.value = null
+        viewModelScope.launch {
+            repository.updateBgmTrack(BackgroundMusicTrack.CUSTOM_BGM_ID)
+            if (!latestPersistedState.bgmEnabled) {
+                repository.updateBgmEnabled(true)
+            }
+        }
+    }
+
+    fun importCustomBgm(uri: Uri) {
+        if (isImportingBgmFlow.value) return
+        isImportingBgmFlow.value = true
+        customBgmErrorFlow.value = null
+        viewModelScope.launch {
+            val result = CustomBgmManager.importFromUri(
+                context = appContext,
+                uri = uri,
+                language = latestPersistedState.language
+            )
+            when (result) {
+                is CustomBgmManager.ImportResult.Success -> {
+                    repository.updateCustomBgmName(result.displayName)
+                    repository.updateBgmTrack(BackgroundMusicTrack.CUSTOM_BGM_ID)
+                    repository.updateBgmEnabled(true)
+                }
+                is CustomBgmManager.ImportResult.Error -> {
+                    customBgmErrorFlow.value = result.message
+                }
+            }
+            isImportingBgmFlow.value = false
+        }
+    }
+
+    fun deleteCustomBgm() {
+        CustomBgmManager.deleteCustomBgm(appContext)
+        customBgmErrorFlow.value = null
+        viewModelScope.launch {
+            repository.updateCustomBgmName("")
+            if (latestPersistedState.selectedBgmTrackId == BackgroundMusicTrack.CUSTOM_BGM_ID) {
+                repository.updateBgmTrack(BackgroundMusicTrack.CYBER_VOLT.id)
+            }
+        }
+    }
+
+    fun clearCustomBgmError() {
+        customBgmErrorFlow.value = null
     }
 
     fun updateBgmVolume(volume: Float) {
@@ -466,7 +564,7 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
             persisted.timerEndEpochMs > System.currentTimeMillis()
         ) {
             val current = uiState.value
-            val scooterName = persisted.timerScooterName.ifBlank { current.selectedScooter.name }
+            val scooterName = persisted.timerScooterName.ifBlank { current.selectedScooter.displayName(current.language) }
             ChargingAlarmScheduler.scheduleAlarm(
                 context = appContext,
                 triggerAtMillis = persisted.timerEndEpochMs,
@@ -643,9 +741,9 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
         val now = System.currentTimeMillis()
         val endMs = now + durationSec * 1000L
         val scooterName = if (current.activePackOption != null) {
-            "${current.selectedScooter.name} · ${current.activePackOption.label(current.language)}"
+            "${current.selectedScooter.displayName(current.language)} · ${current.activePackOption.label(current.language)}"
         } else {
-            current.selectedScooter.name
+            current.selectedScooter.displayName(current.language)
         }
 
         AlarmPlayer.stopAlarm(appContext)
@@ -778,9 +876,9 @@ class ChargingViewModel(application: Application) : AndroidViewModel(application
     fun testAlarmRing() {
         val current = uiState.value
         val scooterName = if (current.activePackOption != null) {
-            "${current.selectedScooter.name} · ${current.activePackOption.label(current.language)}"
+            "${current.selectedScooter.displayName(current.language)} · ${current.activePackOption.label(current.language)}"
         } else {
-            current.selectedScooter.name
+            current.selectedScooter.displayName(current.language)
         }
         triggerAlarmCompletion(
             scooterName = scooterName,

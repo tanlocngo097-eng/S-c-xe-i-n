@@ -208,6 +208,8 @@ fun SacXeDienApp(
         uiState.isLoaded,
         uiState.bgmEnabled,
         uiState.selectedBgmTrack,
+        uiState.isCustomBgmSelected,
+        uiState.customBgmVersion,
         uiState.bgmVolume,
         uiState.isAlarmRinging,
         uiState.isRecordingVoice,
@@ -221,6 +223,8 @@ fun SacXeDienApp(
             context = context,
             enabled = uiState.isLoaded && uiState.bgmEnabled,
             track = uiState.selectedBgmTrack,
+            useCustomMedia = uiState.isCustomBgmSelected,
+            customMediaVersion = uiState.customBgmVersion,
             volume = uiState.bgmVolume,
             suppressed = suppressed
         )
@@ -234,10 +238,10 @@ fun SacXeDienApp(
 
     LaunchedEffect(Unit) {
         if (!splashDismissed) {
-            delay(3000L)
+            delay(3850L)
             splashExitProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)
             )
             splashDismissed = true
         }
@@ -479,6 +483,9 @@ private fun MainAppShell(
                                     onToggleSilentAlarmMode = viewModel::updateSilentAlarmMode,
                                     onToggleBgm = viewModel::updateBgmEnabled,
                                     onSelectBgmTrack = viewModel::selectBgmTrack,
+                                    onSelectCustomBgm = viewModel::selectCustomBgm,
+                                    onImportCustomBgm = viewModel::importCustomBgm,
+                                    onDeleteCustomBgm = viewModel::deleteCustomBgm,
                                     onUpdateBgmVolume = viewModel::updateBgmVolume,
                                     onSelectCustomVoice = viewModel::selectCustomVoiceAlarm,
                                     onStartVoiceRecording = viewModel::startVoiceRecording,
@@ -523,7 +530,7 @@ private fun MainAppShell(
 
             if (uiState.isAlarmRinging) {
                 AlarmRingingOverlay(
-                    scooterName = uiState.timerScooterName.ifBlank { uiState.selectedScooter.name },
+                    scooterName = uiState.timerScooterName.ifBlank { uiState.selectedScooter.displayName(uiState.language) },
                     targetPercent = uiState.timerTargetPercent,
                     isSilentMode = uiState.silentAlarmMode,
                     onStopAlarm = viewModel::dismissAlarm

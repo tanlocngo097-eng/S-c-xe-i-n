@@ -50,10 +50,12 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -129,6 +131,9 @@ fun SettingsScreen(
     onToggleSilentAlarmMode: (Boolean) -> Unit,
     onToggleBgm: (Boolean) -> Unit = {},
     onSelectBgmTrack: (BackgroundMusicTrack) -> Unit = {},
+    onSelectCustomBgm: () -> Unit = {},
+    onImportCustomBgm: (android.net.Uri) -> Unit = {},
+    onDeleteCustomBgm: () -> Unit = {},
     onUpdateBgmVolume: (Float) -> Unit = {},
     onSelectCustomVoice: () -> Unit,
     onStartVoiceRecording: () -> Unit,
@@ -151,6 +156,7 @@ fun SettingsScreen(
     var showLogoutConfirmDialog by remember { mutableStateOf(false) }
     var micPermissionDenied by remember { mutableStateOf(false) }
     var isTextFontExpanded by rememberSaveable { mutableStateOf(false) }
+    var isBgmExpanded by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(activeTourStep) {
@@ -169,6 +175,19 @@ fun SettingsScreen(
         } else {
             micPermissionDenied = true
         }
+    }
+
+    val bgmMediaPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onImportCustomBgm(uri)
+            onTourInteraction()
+        }
+    }
+
+    fun launchBgmMediaPicker() {
+        bgmMediaPickerLauncher.launch(arrayOf("audio/*", "video/*"))
     }
 
     fun requestMicAndRecord() {
@@ -490,7 +509,7 @@ fun SettingsScreen(
                             SettingsListRow(
                                 icon = Icons.Filled.ElectricScooter,
                                 title = s.settingsScooterTitle,
-                                subtitle = uiState.selectedScooter.name,
+                                subtitle = uiState.selectedScooter.displayName(s.language),
                                 testTag = "settings_scooter_row",
                                 onClick = {
                                     onTourInteraction()
@@ -520,8 +539,19 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. Modern Trap Background Music (3 selectable tracks + continuous toggle + volume)
+            // 5. Background Music (Collapsible card matching Text Size & Font)
             item {
+                val activeBgmLabel = if (uiState.isCustomBgmSelected && uiState.hasCustomBgm) {
+                    uiState.customBgmName.ifBlank { s.settingsBgmCustomTitle }
+                } else {
+                    uiState.selectedBgmTrack.title(s.language)
+                }
+                val bgmHeaderSubtitle = if (uiState.bgmEnabled) {
+                    "${s.settingsBgmOnPrefix} · $activeBgmLabel"
+                } else {
+                    s.settingsBgmOffSummary
+                }
+
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = s.settingsBgmSection,
@@ -533,19 +563,20 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.large)
                             .tourTarget(TourTargetId.SETTINGS_BGM_ROW)
                             .testTag("settings_bgm_card")
                     ) {
-                        Column {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        onToggleBgm(!uiState.bgmEnabled)
+                                        isBgmExpanded = !isBgmExpanded
                                         onTourInteraction()
                                     }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                                    .testTag("settings_bgm_row"),
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                                    .testTag("settings_bgm_collapse_toggle"),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -561,33 +592,97 @@ fun SettingsScreen(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = s.settingsBgmToggleTitle,
+                                        text = s.settingsBgmCardTitle,
                                         style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = s.settingsBgmToggleSub,
+                                        text = bgmHeaderSubtitle,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Switch(
-                                    checked = uiState.bgmEnabled,
-                                    onCheckedChange = { enabled ->
-                                        onToggleBgm(enabled)
-                                        onTourInteraction()
+                                Icon(
+                                    imageVector = if (isBgmExpanded) {
+                                        Icons.Filled.KeyboardArrowUp
+                                    } else {
+                                        Icons.Filled.KeyboardArrowDown
                                     },
-                                    modifier = Modifier.testTag("settings_bgm_switch")
+                                    contentDescription = if (isBgmExpanded) {
+                                        s.collapseDetails
+                                    } else {
+                                        s.expandDetails
+                                    },
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
 
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
+                            AnimatedVisibility(
+                                visible = isBgmExpanded,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant
+                                    )
 
-                            BackgroundMusicTrack.entries.forEachIndexed { idx, track ->
-                                val isTrackSelected = uiState.selectedBgmTrack == track
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                onToggleBgm(!uiState.bgmEnabled)
+                                                onTourInteraction()
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                                            .testTag("settings_bgm_row"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.MusicNote,
+                                            contentDescription = null,
+                                            tint = if (uiState.bgmEnabled) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = s.settingsBgmToggleTitle,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = s.settingsBgmToggleSub,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = uiState.bgmEnabled,
+                                            onCheckedChange = { enabled ->
+                                                onToggleBgm(enabled)
+                                                onTourInteraction()
+                                            },
+                                            modifier = Modifier.testTag("settings_bgm_switch")
+                                        )
+                                    }
+
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant
+                                    )
+
+                            // Built-in Trap 142 BPM track (Cyber Volt)
+                            BackgroundMusicTrack.entries.forEach { track ->
+                                val isTrackSelected = !uiState.isCustomBgmSelected && uiState.selectedBgmTrack == track
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -644,10 +739,201 @@ fun SettingsScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                                if (idx < BackgroundMusicTrack.entries.lastIndex) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            }
+
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            )
+
+                            // Custom uploaded audio or video track
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (uiState.hasCustomBgm && !uiState.isImportingCustomBgm) {
+                                            Modifier.clickable {
+                                                onSelectCustomBgm()
+                                                onTourInteraction()
+                                            }
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .testTag("bgm_custom_upload_section"),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (uiState.isImportingCustomBgm) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.5.dp
+                                        )
+                                        Text(
+                                            text = s.settingsBgmCustomImporting,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                } else if (uiState.hasCustomBgm) {
+                                    val isCustomSelected = uiState.isCustomBgmSelected
+                                    val durMin = uiState.customBgmDurationSeconds / 60
+                                    val durSec = uiState.customBgmDurationSeconds % 60
+                                    val durationFormatted = String.format(
+                                        java.util.Locale.US,
+                                        "%02d:%02d",
+                                        durMin,
+                                        durSec
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isCustomSelected) {
+                                                Icons.Filled.CheckCircle
+                                            } else {
+                                                Icons.Filled.RadioButtonUnchecked
+                                            },
+                                            contentDescription = null,
+                                            tint = if (isCustomSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = uiState.customBgmName.ifBlank { s.settingsBgmCustomTitle },
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = if (isCustomSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isCustomSelected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = s.settingsBgmCustomSavedSub(durationFormatted),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Filled.MusicNote,
+                                            contentDescription = null,
+                                            tint = if (isCustomSelected && uiState.bgmEnabled) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = ::launchBgmMediaPicker,
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(40.dp)
+                                                .testTag("bgm_change_custom_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.UploadFile,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(s.settingsBgmCustomChangeAction)
+                                        }
+
+                                        TextButton(
+                                            onClick = {
+                                                onDeleteCustomBgm()
+                                                onTourInteraction()
+                                            },
+                                            colors = ButtonDefaults.textButtonColors(
+                                                contentColor = MaterialTheme.colorScheme.error
+                                            ),
+                                            modifier = Modifier
+                                                .height(40.dp)
+                                                .testTag("bgm_delete_custom_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Delete,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(s.deleteAction)
+                                        }
+                                    }
+                                } else {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.UploadFile,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = s.settingsBgmCustomTitle,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = s.settingsBgmCustomEmptySub,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = ::launchBgmMediaPicker,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(44.dp)
+                                            .testTag("bgm_upload_custom_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.UploadFile,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(s.settingsBgmCustomUploadCta)
+                                    }
+                                }
+
+                                val customErr = uiState.customBgmError
+                                if (!customErr.isNullOrBlank()) {
+                                    Text(
+                                        text = customErr,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
                                     )
                                 }
                             }
@@ -692,6 +978,8 @@ fun SettingsScreen(
                                         .testTag("settings_bgm_volume_slider")
                                 )
                             }
+                        }
+                    }
                         }
                     }
                 }
